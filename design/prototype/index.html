@@ -6,11 +6,11 @@
 <title>4Runner Dash prototype</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <style>
-/* Layout: two stages, scaled to the window. 16:9 screens (1280x720, the original T10) get 1600x900;
+/* Layout: two stages, scaled to the window. the original T10 (1280x640, confirmed) gets 1600x800;
    ultra-wide screens (1920x720, the T10 V2.1) get 1920x720.
    Truck on the driver side, metrics in the middle, radio on the right, dock along the bottom.
    CarPlay owns maps and music, so this has neither.
-   Sizes: 9.5in at 1920x720 is about 216 ppi, so 96px = 11mm touch target, 26px = 3mm smallest text. */
+   Sizes: 9.5in at 1280x640 is about 150 ppi and the stage is scaled by .8, so 96px = 13mm touch target, 26px = 3.5mm smallest text. */
 :root{
   --ground:#0e1013; --panel:#15181c; --raised:#20242a; --line:#2e333b;
   --ink:#f3f5f7; --ink2:#a3abb6; --ink3:#6b7480;
@@ -157,7 +157,7 @@ button.sel{outline:4px solid var(--blue);outline-offset:-4px}
 .log button{height:96px;border-radius:20px;background:var(--raised);font-size:30px;font-weight:600;margin-top:12px}
 .log .go{background:var(--blue);color:#fff}
 
-/* 16:9 stage */
+/* original T10 stage (2:1; also fits 16:9) */
 .tall .drive{width:510px}.tall .fm{width:470px}.tall .met>div{padding:0 26px}.tall .met b{font-size:68px}
 .tall .fm .pr{grid-template-columns:1fr 1fr}.tall .fm .freq{font-size:124px;margin-top:10px}.tall .gear{gap:12px}.tall .speed{top:66px}
 .tall .presets{width:520px}.tall .presets b{font-size:58px}
@@ -409,7 +409,7 @@ document.querySelectorAll('[data-seek]').forEach(b=>b.onclick=()=>tune(b.dataset
 {const el=document.getElementById('scale'),mv=e=>{const m=el.firstChild.getScreenCTM();tune((e.clientX-m.e)/m.a/1100*22+87)};el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);mv(e)};el.onpointermove=e=>{if(e.buttons)mv(e)}}
 tune(98.7);
 
-function fit(){const r=innerWidth/innerHeight,tall=r<2.2,w=tall?1600:1920,h=Math.min(tall?1000:800,Math.max(tall?900:720,Math.round(w/r))),k=Math.min(innerWidth/w,innerHeight/h);stage.classList.toggle('tall',tall);stage.style.width=w+'px';stage.style.height=h+'px';stage.style.transform=`translate(${(innerWidth-w*k)/2}px,${(innerHeight-h*k)/2}px) scale(${k})`}
+function fit(){const r=innerWidth/innerHeight,tall=r<2.2,w=tall?1600:1920,h=Math.min(tall?1000:800,Math.max(tall?800:720,Math.round(w/r))),k=Math.min(innerWidth/w,innerHeight/h);stage.classList.toggle('tall',tall);stage.style.width=w+'px';stage.style.height=h+'px';stage.style.transform=`translate(${(innerWidth-w*k)/2}px,${(innerHeight-h*k)/2}px) scale(${k})`}
 function show(){const[s,t]=(location.hash.slice(1)||'home').split('-');stage.dataset.screen=['home','radio','carplay','truck','trail','data'].includes(s)?s:'home';root.dataset.theme=t==='day'?'day':'night';
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===(s==='data'?'truck':stage.dataset.screen)));document.getElementById('night').classList.toggle('on',t!=='day');fit()}
 const go=(s,t)=>{document.querySelector('.alert').style.display='';location.hash=s+(t==='day'?'-day':'')};

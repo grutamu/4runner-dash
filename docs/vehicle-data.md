@@ -52,8 +52,8 @@ adapter ([XDA thread](https://forum.xda-developers.com/t/new-ts10-uis7862-6gb-ra
 That is a few posts, not proof. The one head-unit report for the EX did not name the radio
 ([source](https://www.powerstroke.org/threads/torque-pro-reading-speeds.1402623/)).
 
-**Do not buy one until the probe confirms the USB ports support it.** The CarPlay dongle probably
-already uses one port. The T10 comes with two USB leads, so check that the second is free.
+**The probe confirmed USB host support, and that the CarPlay dongle uses one port.** The T10 comes with
+two USB leads. Before buying, check that the second is free and see what `carinfoservice` supplies.
 
 ## Getting it to Grafana
 
@@ -104,7 +104,7 @@ Rules for the app:
 
 ## Order of work
 
-1. Run the probe, and find out what `carinfoservice` really supplies.
+1. Find out what `carinfoservice` really supplies. The probe confirmed it is installed and running.
 2. Choose and buy an adapter.
 3. Log one drive to a file, and compare it with the gauges.
 4. Add home upload and a first Grafana dashboard.

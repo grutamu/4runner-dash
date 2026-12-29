@@ -13,7 +13,16 @@ fi
 
 out="probe-output/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
-sh_() { $ADB shell "$1" </dev/null 2>&1 | tr -d '\r'; }
+# Each device command gets 30 seconds, so a dropped connection cannot hang the script.
+limit() { perl -e 'alarm shift; exec @ARGV or exit 127' 30 "$@"; }
+sh_() { limit $ADB shell "$1" </dev/null 2>&1 | tr -d '\r'; }
+# Without this, a dropped connection would look like "not found" in the results.
+require_link() {
+  if [ "$(sh_ 'echo link-ok')" != "link-ok" ]; then
+    echo "Lost the connection to the head unit $1. Results in $out are incomplete; ignore them and run again."; exit 2
+  fi
+}
+require_link "before starting"
 
 {
   echo "== Build";      for p in ro.product.model ro.product.device ro.board.platform ro.build.version.release ro.build.version.sdk ro.build.display.id ro.build.tags; do echo "$p = $(sh_ "getprop $p")"; done
@@ -21,15 +30,21 @@ sh_() { $ADB shell "$1" </dev/null 2>&1 | tr -d '\r'; }
   echo; echo "== Memory and storage"; sh_ "head -n 2 /proc/meminfo; df -h /data"
   echo; echo "== USB host support"; sh_ "pm list features" | grep -i usb
   echo; echo "== Current home app"; sh_ "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
-} > "$out/summary.txt"
-
-sh_ "pm list packages -f" | sort > "$out/packages.txt"
-sh_ "dumpsys sensorservice" | head -n 80 > "$out/sensors.txt"
-sh_ "dumpsys usb" > "$out/usb.txt"
+} > "$out/summary.txt" &
+# These do not depend on each other, so they run together.
+sh_ "pm list packages -f" | sort > "$out/packages.txt" &
+sh_ "dumpsys sensorservice" | head -n 80 > "$out/sensors.txt" &
+sh_ "dumpsys usb" > "$out/usb.txt" &
+limit $ADB exec-out screencap -p </dev/null > "$out/screen.png" 2>/dev/null &
+wait
 for p in com.tw.carinfoservice com.tw.service.xt com.tw.service com.tw.core; do
   if grep -q "=$p\$" "$out/packages.txt"; then sh_ "dumpsys package $p" > "$out/$p.txt"; fi
 done
-$ADB exec-out screencap -p </dev/null > "$out/screen.png" 2>/dev/null
+
+require_link "partway through"
+if ! grep -q '^package:' "$out/packages.txt" || grep -qE '^(error:|adb:)' "$out"/*.txt; then
+  echo "Some commands failed. Results in $out are incomplete; ignore them and run again."; exit 2
+fi
 
 {
   echo; echo "== Firmware family"

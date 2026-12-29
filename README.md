@@ -7,7 +7,7 @@ the FM/AM radio and shows what the truck is doing. CarPlay keeps doing maps and 
 
 ## Sketches
 
-Drawn at 1280x720 for the original T10. Every number on these screens is made up. The truck is drawn as
+Drawn at 1280x640, the size the probe reported for this head unit. Every number on these screens is made up. The truck is drawn as
 a 2019 4Runner TRD Pro in Voodoo Blue (paint code 8T6). Toyota publishes no screen color for it, so the shade is matched by eye.
 
 ### 1. Home
@@ -47,15 +47,16 @@ in a browser on the head unit to check sizes from the driver's seat.
 
 `scripts/render-sketches.sh` re-renders the images.
 
-## Next step: identify the head unit
+## Identify the head unit
 
-With the MacBook connected to the head unit over ADB:
+Already done for this truck; the results are in [head unit research](docs/head-unit.md#confirmed-by-the-probe).
+To run it again, with the MacBook and the head unit on the same network:
 
 ```bash
-scripts/probe-head-unit.sh
+scripts/probe-head-unit.sh <head unit IP>:5555
 ```
 
-It only reads information. Results go in `probe-output/`, which git ignores.
+It only reads information, and stops if the connection drops. Results go in `probe-output/`, which git ignores.
 
 ## Docs
 
