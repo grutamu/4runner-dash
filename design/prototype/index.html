@@ -13,8 +13,8 @@
 :root{
   --ground:#0e1013; --panel:#15181c; --raised:#20242a; --line:#2e333b;
   --ink:#f3f5f7; --ink2:#a3abb6; --ink3:#6b7480;
-  --blue:#4b86ff; --amber:#f2a33a; --red:#ef4b45; --green:#3fbf7f;
-  --body1:#cfd4da; --body2:#8d959f; --body3:#596068; --glass:#1a1e24; --trim:#2a2e34; --tire:#262b32; --rim:#7d858f;
+  --blue:#2b93e6; --amber:#f2a33a; --red:#ef4b45; --green:#3fbf7f;
+  --paint1:#3b9fe8; --paint2:#127bcb; --paint3:#0d62a6; --paint4:#083f70; --blk:#363c44; --under:#101215; --glass:#1a1e24; --tire:#262b32; --rim:#7d858f; --spoke:#565d67;
   --shadow:0 10px 34px rgba(0,0,0,.45);
   --font:"Figtree","Roboto",system-ui,sans-serif;
   color-scheme:dark;
@@ -22,8 +22,8 @@
 :root[data-theme=day]{
   --ground:#eceef0; --panel:#f7f8f9; --raised:#ffffff; --line:#d8dce1;
   --ink:#15181c; --ink2:#57606b; --ink3:#8a939e;
-  --blue:#2868e8; --amber:#b86a00; --red:#d3302b; --green:#1c8a55;
-  --body1:#fbfcfd; --body2:#c3c9d0; --body3:#8b939d; --glass:#2c333c; --trim:#3c424a; --tire:#1b1d20; --rim:#b9c0c8;
+  --blue:#0f6fba; --amber:#b86a00; --red:#d3302b; --green:#1c8a55;
+  --paint1:#41a5ee; --paint2:#1480d2; --paint3:#0e69b1; --paint4:#0a4a82; --blk:#1d2024; --under:#25282d; --glass:#2c333c; --tire:#1b1d20; --rim:#b9c0c8; --spoke:#5d646e;
   --shadow:0 8px 28px rgba(30,40,55,.18);
   color-scheme:light;
 }
@@ -45,6 +45,7 @@ svg{display:block}
 .dock .r{justify-content:flex-end}
 .db{width:104px;height:100px;display:grid;place-items:center;border-radius:20px;color:var(--ink2)}
 .db .i{width:52px;height:52px}
+.db .rig{width:96px;height:41px}
 .db.on{color:var(--ink);background:var(--raised)}
 .db:active{background:var(--raised)}
 .vol{font-size:34px;min-width:52px;text-align:center}
@@ -158,8 +159,8 @@ button.sel{outline:4px solid var(--blue);outline-offset:-4px}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
-  <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--body1)"/><stop offset=".55" stop-color="var(--body2)"/><stop offset="1" stop-color="var(--body3)"/></linearGradient>
-  <linearGradient id="gRoof" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--body3)"/><stop offset=".18" stop-color="var(--body2)"/><stop offset=".5" stop-color="var(--body1)"/><stop offset=".82" stop-color="var(--body2)"/><stop offset="1" stop-color="var(--body3)"/></linearGradient>
+  <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--paint1)"/><stop offset=".5" stop-color="var(--paint2)"/><stop offset="1" stop-color="var(--paint3)"/></linearGradient><linearGradient id="gBump" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--paint2)"/><stop offset="1" stop-color="var(--paint3)"/></linearGradient>
+  <linearGradient id="gRoof" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--paint3)"/><stop offset=".16" stop-color="var(--paint2)"/><stop offset=".5" stop-color="#2a90dd"/><stop offset=".84" stop-color="var(--paint2)"/><stop offset="1" stop-color="var(--paint3)"/></linearGradient>
   <linearGradient id="gGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a535f"/><stop offset="1" stop-color="var(--glass)"/></linearGradient>
   <linearGradient id="gLamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a60"/><stop offset="1" stop-color="#b3201c"/></linearGradient>
   <linearGradient id="gRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ink3)" stop-opacity="0"/><stop offset="1" stop-color="var(--ink2)" stop-opacity=".85"/></linearGradient>
@@ -168,68 +169,78 @@ button.sel{outline:4px solid var(--blue);outline-offset:-4px}
 
 <!-- rear view -->
 <symbol id="rear" viewBox="0 0 400 350">
-  <ellipse cx="200" cy="326" rx="190" ry="20" fill="url(#gSh)"/>
-  <rect x="50" y="236" width="62" height="92" rx="13" fill="var(--tire)"/><rect x="288" y="236" width="62" height="92" rx="13" fill="var(--tire)"/>
-  <path d="M112 268h176v26H112z" fill="var(--tire)"/>
-  <path d="M20 128q-12 0-12 12v16q0 9 10 9h26v-37zM380 128q12 0 12 12v16q0 9-10 9h-26v-37z" fill="var(--trim)"/>
-  <path d="M100 30h16v-9h168v9h16v7H100z" fill="var(--trim)"/>
-  <path d="M94 42q4-9 18-9h176q14 0 18 9l32 98q16 8 18 28l4 66q0 26-10 40H50q-10-14-10-40l4-66q2-20 18-28z" fill="url(#gBody)"/>
-  <path d="M96 44q3-8 16-8h176q13 0 16 8l4 13q-108-9-216 0z" fill="var(--body1)"/>
-  <path d="M104 63q96-8 192 0l24 76q-120 7-240 0z" fill="url(#gGlass)"/>
-  <path d="M150 58h100v5H150z" fill="#d8332d"/>
-  <path d="M200 136L158 122" stroke="var(--tire)" stroke-width="4" stroke-linecap="round"/>
-  <path d="M48 154q18-8 38-8l6 10-3 62q-24 4-45 0z" fill="url(#gLamp)"/><path d="M352 154q-18-8-38-8l-6 10 3 62q24 4 45 0z" fill="url(#gLamp)"/>
-  <path d="M46 186q22 3 44 0l-1 14q-22 3-44 0zM354 186q-22 3-44 0l1 14q22 3 44 0z" fill="#ffd9d2" opacity=".75"/>
-  <path d="M98 168h204l-2 13H100z" fill="var(--body1)"/><path d="M98 181h204v3H98z" fill="var(--body3)"/>
-  <rect x="154" y="190" width="92" height="38" rx="5" fill="var(--trim)"/><rect x="163" y="196" width="74" height="27" rx="3" fill="var(--body1)"/>
-  <path d="M40 234h320q2 26-9 42l-19 14H68l-19-14q-11-16-9-42z" fill="var(--trim)"/>
-  <path d="M42 234h316v9q-158 7-316 0z" fill="var(--body2)"/>
-  <rect x="62" y="254" width="36" height="9" rx="3" fill="#a72a26"/><rect x="302" y="254" width="36" height="9" rx="3" fill="#a72a26"/>
-  <rect x="182" y="262" width="36" height="22" rx="3" fill="var(--tire)"/>
+  <ellipse cx="200" cy="331" rx="186" ry="14" fill="url(#gSh)"/>
+  <rect x="36" y="222" width="56" height="108" rx="13" fill="var(--tire)"/><rect x="308" y="222" width="56" height="108" rx="13" fill="var(--tire)"/>
+  <path d="M92 262h216v22H92z" fill="var(--under)"/><ellipse cx="288" cy="285" rx="12" ry="7" fill="var(--rim)"/><ellipse cx="288" cy="285" rx="7" ry="4" fill="#0b0c0e"/>
+  <path d="M46 110H24q-11 0-11 10v11q0 8 9 8h24zM354 110h22q11 0 11 10v11q0 8-9 8h-24z" fill="var(--paint3)"/>
+  <path d="M106 32V17q0-7 8-7h172q8 0 8 7v15h-8V18H114v14zM150 14h7v18h-7zM243 14h7v18h-7z" fill="var(--blk)"/>
+  <path d="M92 38q6-9 22-9h172q16 0 22 9l27 70q18 6 23 22l10 66q4 34-2 54l-10 14H44l-10-14q-6-20-2-54l10-66q5-16 23-22z" fill="url(#gBody)"/>
+  <path d="M42 190q-9 34-2 60l8 12q-4-36 6-66zM358 190q9 34 2 60l-8 12q4-36-6-66z" fill="var(--paint1)" opacity=".55"/>
+  <path d="M90 53q110-10 220 0l19 58q3 12-12 13-117 7-234 0-15-1-12-13z" fill="#0d1014"/>
+  <path d="M100 60q100-8 200 0l16 48q2 8-8 9-108 6-216 0-10-1-8-9z" fill="url(#gGlass)"/>
+  <path d="M200 121l-46-13" stroke="#0b0c0e" stroke-width="4" stroke-linecap="round"/>
+  <path d="M80 48q6-20 32-20h176q26 0 32 20l1 7q-121-13-242 0z" fill="var(--paint1)"/><path d="M79 55q121-13 242 0l1 4q-122-12-244 0z" fill="var(--paint4)"/>
+  <rect x="170" y="36" width="60" height="5" rx="2.500" fill="#e2332c"/>
+  <path d="M82 128l-6 96h248l-6-96" fill="none" stroke="var(--paint4)" stroke-width="2.500"/>
+  <path d="M84 206q116 9 232 0" fill="none" stroke="var(--paint1)" stroke-width="3" opacity=".6"/>
+  <path d="M141 146h118q7 0 5 7l-3 8q-61 5-122 0l-3-8q-2-7 5-7z" fill="var(--blk)"/><ellipse cx="200" cy="139" rx="13" ry="9" fill="var(--blk)"/><ellipse cx="200" cy="139" rx="9" ry="5.500" fill="none" stroke="var(--rim)" stroke-width="2"/>
+  <rect x="166" y="166" width="68" height="32" rx="3" fill="#e9ecef"/><path d="M176 182h48" stroke="#8b939d" stroke-width="8" stroke-dasharray="7 3"/>
+  <g id="tl"><path d="M38 132q4-15 22-17l20 2q6 1 5 8l-4 50q-1 7-8 6l-31-4q-7-1-7-8z" fill="#14161a"/><path d="M46 131q3-8 14-9l17 2-1 14-32-1z" fill="#c7ced6" opacity=".75"/><path d="M43 143l33 1-2 26-29-3q-3-1-3-5z" fill="url(#gLamp)"/><path d="M44 151l31 1M44 159l30 2" stroke="#14161a" stroke-width="2.500"/></g>
+  <use href="#tl" transform="matrix(-1 0 0 1 400 0)"/>
+  <path d="M34 226q166 10 332 0 3 18-3 28l-12 14H49l-12-14q-6-10-3-28z" fill="url(#gBump)"/>
+  <path d="M88 229q112 6 224 0v9q-112 6-224 0z" fill="var(--blk)"/>
+  <path d="M66 254q134 8 268 0l-12 24H78z" fill="var(--blk)"/><path d="M46 246h14v7H48zM354 246h-14v7h12z" fill="#c22a25"/>
+  <rect x="184" y="270" width="32" height="18" rx="3" fill="#0b0c0e" stroke="var(--rim)" stroke-width="2"/>
 </symbol>
 
 <!-- side view, nose right -->
 <symbol id="side" viewBox="0 0 640 270">
-  <ellipse cx="325" cy="254" rx="315" ry="13" fill="url(#gSh)"/>
-  <path d="M100 214h460v-24H100z" fill="var(--tire)"/>
-  <path d="M96 34h238l10 7v5H86v-5z" fill="var(--trim)"/>
-  <path d="M30 122L64 56q5-11 20-11h262q16 0 28 10l72 58 118 10q34 4 42 20l8 34q3 25-9 36l-34 3a66 66 0 0 0-128-6l-218 0a66 66 0 0 0-130 0H34q-13-2-14-18z" fill="url(#gBody)"/>
-  <path d="M24 156h588l3 9H23z" fill="var(--body3)" opacity=".35"/>
-  <path d="M112 62h-22q-8 0-12 8l-22 47h74l22-55zM168 62h76v55H146zM256 62h84q12 0 20 6l58 49H256z" fill="url(#gGlass)"/>
-  <path d="M250 122v84M146 122l14 40M428 122l4 60" stroke="var(--body3)" stroke-width="2.5" fill="none"/>
-  <path d="M206 134h28v7h-28zM374 134h28v7h-28z" fill="var(--trim)"/>
-  <path d="M400 100h26q8 0 8 9v12h-34z" fill="var(--trim)"/>
-  <path d="M564 134l38 5q6 8 9 20l-34-2q-10-8-13-23z" fill="#f4f6f8"/>
-  <path d="M612 172l7 24-9 17-28 2 6-36z" fill="var(--trim)"/>
-  <path d="M27 126l24 0-4 40H22z" fill="url(#gLamp)"/>
-  <path d="M20 184h72q-4 8-5 22l-52 4q-14-2-15-18z" fill="var(--trim)"/>
-  <path d="M232 206h202l8 11H224z" fill="var(--trim)"/>
-  <g id="whl"><circle cx="159" cy="206" r="50" fill="var(--tire)"/><circle cx="159" cy="206" r="31" fill="var(--rim)"/><circle cx="159" cy="206" r="25" fill="var(--trim)"/><path d="M159 179v54M135 192l48 28M135 220l48-28" stroke="var(--rim)" stroke-width="8"/><circle cx="159" cy="206" r="8" fill="var(--rim)"/></g>
-  <use href="#whl" x="352"/>
+  <ellipse cx="322" cy="256" rx="312" ry="11" fill="url(#gSh)"/>
+  <path d="M96 218h470v-34H96z" fill="var(--under)"/>
+  <path d="M96 42V30q0-6 7-6h196q9 0 14 7l9 12h-10l-7-9q-2-3-6-3H104v11zM150 28h6v14h-6zM204 28h6v14h-6zM258 28h6v14h-6zM104 34h200v3H104z" fill="var(--blk)"/>
+  <path d="M42 50l18-9q8-3 20-3h252q20 0 34 9l74 53 118 9q38 4 48 17l9 26 1 36q0 16-14 20h-37a59 59 0 0 0-118 0H218a59 59 0 0 0-118 0H40q-14-2-16-20l-1-28 5-44 22-55z" fill="url(#gBody)"/>
+  <path d="M40 50l20-10q8-3 20-3h28l-6 9H62l-10 8z" fill="var(--paint1)"/>
+  <path d="M30 122q230 8 410-8 90 0 166 14l5 8q-90-12-170-10Q250 144 28 134z" fill="var(--paint1)" opacity=".45"/>
+  <path d="M24 176h76q-4 12-4 32H40q-14-2-16-20zM222 186h222l3 22H219z" fill="var(--paint4)" opacity=".35"/>
+  <path d="M87 57h50q8 0 4 8l-15 27q-4 7-12 7H66q-9 0-6-8l13-26q4-8 14-8z" fill="url(#gGlass)"/>
+  <path d="M184 56h152q12 0 21 7l55 41H158q-4 0-2-5l17-36q3-7 11-7z" fill="#0d1014"/>
+  <path d="M192 62h60v37h-70zM186 62h-1q-5 0-7 4l-14 33h11zM268 62h68q9 0 17 6l42 31H268z" fill="url(#gGlass)"/>
+  <path d="M260 106l3 100M156 106q-2 26 16 44M432 108q6 20 4 46" stroke="var(--paint4)" stroke-width="2.500" fill="none"/>
+  <path d="M208 122h30q4 0 4 4t-4 4h-30q-4 0-4-4t4-4zM376 122h30q4 0 4 4t-4 4h-30q-4 0-4-4t4-4z" fill="var(--paint3)"/>
+  <path d="M390 88h26q10 0 10 10v12h-28q-8 0-8-8z" fill="var(--paint2)"/><path d="M390 104h36v6h-30q-6 0-6-6z" fill="var(--blk)"/>
+  <path d="M486 103l40-4 14 9-54-2z" fill="var(--blk)"/>
+  <path d="M548 126l50 7q8 7 11 20l-36-1q-18-7-25-26z" fill="#14161a"/><path d="M566 131l30 5q6 5 8 12l-26-1q-9-6-12-16z" fill="#dfe5ea"/><path d="M553 130l9 1 9 14q-12-4-18-15z" fill="#f0922b"/>
+  <path d="M614 154l5 26-1 18q-2 11-12 14l-40 2-3-12 34-6q8-3 9-14z" fill="var(--blk)"/><path d="M585 170h16l-3 14h-12z" fill="var(--blk)"/><circle cx="592" cy="177" r="4.500" fill="#dfe5ea"/>
+  <path d="M26 120q12-6 27-5l5 6-5 38q-14 4-29 1z" fill="#14161a"/><path d="M28 134l23-1-3 20-21 1z" fill="url(#gLamp)"/>
+  <path d="M22 192h20l4 18-8 2q-14-3-16-20z" fill="var(--blk)"/>
+  <path d="M224 212h214l8 10H216z" fill="var(--blk)"/>
+  <path d="M95 209a64 64 0 0 1 128 0h-9a55 55 0 0 0-110 0zM439 209a64 64 0 0 1 128 0h-9a55 55 0 0 0-110 0z" fill="var(--paint1)" opacity=".85"/>
+  <path d="M99 212a60 60 0 0 1 120 0zM443 212a60 60 0 0 1 120 0z" fill="var(--under)"/>
+  <g id="whl"><circle cx="159" cy="206" r="50" fill="var(--tire)"/><circle cx="159" cy="206" r="33" fill="#0e1013"/><circle cx="159" cy="206" r="30" fill="none" stroke="var(--spoke)" stroke-width="4"/><path d="M159 178v56M135 192l48 28M135 220l48-28" stroke="var(--spoke)" stroke-width="9"/><path d="M159 178v56M135 192l48 28M135 220l48-28" stroke="#0e1013" stroke-width="2"/><circle cx="159" cy="206" r="9" fill="var(--spoke)"/><circle cx="159" cy="206" r="5" fill="#c4262b"/></g>
+  <use href="#whl" x="344"/>
 </symbol>
 
 <!-- top view, nose up -->
 <symbol id="topv" viewBox="0 0 300 620">
   <ellipse cx="150" cy="318" rx="150" ry="306" fill="url(#gSh)" opacity=".7"/>
-  <g fill="var(--tire)"><rect x="24" y="94" width="34" height="98" rx="11"/><rect x="242" y="94" width="34" height="98" rx="11"/><rect x="24" y="440" width="34" height="98" rx="11"/><rect x="242" y="440" width="34" height="98" rx="11"/></g>
-  <path d="M40 206H14q-8 0-8 9v14q0 8 9 8h27zM260 206h26q8 0 8 9v14q0 8-9 8h-27z" fill="var(--trim)"/>
-  <path d="M58 40q24-24 92-24t92 24q18 18 20 52v440q0 44-20 58-24 12-92 12t-92-12q-20-14-20-58V92q2-34 20-52z" fill="url(#gRoof)"/>
-  <path d="M62 38q26-20 88-20t88 20l-10 12q-32-12-78-12t-78 12z" fill="var(--trim)"/>
-  <path d="M48 58l22-14 14 6-28 30zM252 58l-22-14-14 6 28 30z" fill="#f4f6f8"/>
-  <path d="M84 64q66-14 132 0l14 112q-80-20-160 0z" fill="var(--body1)" opacity=".5"/>
-  <path d="M118 100h64l6 48h-76z" fill="none" stroke="var(--body3)" stroke-width="2.5"/>
-  <path d="M52 196q98-30 196 0l-20 66q-78-15-156 0z" fill="url(#gGlass)"/>
-  <path d="M48 212l18 56v84l-18 4zM252 212l-18 56v84l18 4zM48 364l18-4v76l-18 6zM252 364l-18-4v76l18 6zM48 450l18-6v72l-16 28zM252 450l-18-6v72l16 28z" fill="var(--glass)"/>
-  <path d="M72 268q78-13 156 0v256q-78 10-156 0z" fill="var(--body1)" opacity=".55"/>
-  <path d="M82 284v234M218 284v234" stroke="var(--trim)" stroke-width="7" stroke-linecap="round"/>
-  <path d="M85 318h130M85 398h130M85 478h130" stroke="var(--trim)" stroke-width="5"/>
-  <rect x="104" y="280" width="92" height="26" rx="6" fill="var(--glass)"/>
-  <path d="M72 532q78 12 156 0l14 34q-92 14-184 0z" fill="url(#gGlass)"/>
-  <path d="M42 560l14 10-2 20q-10-8-12-30zM258 560l-14 10 2 20q10-8 12-30z" fill="url(#gLamp)"/>
+  <g fill="var(--tire)"><rect x="22" y="92" width="36" height="100" rx="11"/><rect x="242" y="92" width="36" height="100" rx="11"/><rect x="22" y="438" width="36" height="100" rx="11"/><rect x="242" y="438" width="36" height="100" rx="11"/></g>
+  <path d="M46 204H16q-9 0-9 9v15q0 8 9 8h30zM254 204h30q9 0 9 9v15q0 8-9 8h-30z" fill="var(--paint2)"/>
+  <path d="M60 38q26-22 90-22t90 22q16 16 18 40 5 60-1 112l-5 60v180l5 40q6 44 0 74-4 26-20 36-26 12-87 12t-87-12q-16-10-20-36-6-30 0-74l5-40V250l-5-60q-6-52-1-112 2-24 18-40z" fill="url(#gRoof)"/>
+  <path d="M42 90q-4 50 1 100l7 4q-5-56 1-106zM258 90q4 50-1 100l-7 4q5-56-1-106zM43 446q-6 44 0 78l8 4q-5-42 0-84zM257 446q6 44 0 78l-8 4q5-42 0-84z" fill="var(--paint1)" opacity=".7"/>
+  <path d="M84 24q66-14 132 0l-6 14q-60-10-120 0z" fill="var(--blk)"/>
+  <path d="M47 62q6-20 28-32l10 6q-8 22-34 40zM253 62q-6-20-28-32l-10 6q8 22 34 40z" fill="#14161a"/><path d="M54 60q6-14 20-23l5 4q-8 14-24 26zM246 60q-6-14-20-23l-5 4q8 14 24 26z" fill="#e3e8ec"/>
+  <path d="M94 48q-14 62-26 134M206 48q14 62 26 134" stroke="var(--paint4)" stroke-width="2.500" fill="none" opacity=".7"/>
+  <path d="M112 112q38-10 76 0l8 34q-46-9-92 0z" fill="var(--paint2)" stroke="var(--paint4)" stroke-width="2"/><path d="M114 113q36-9 72 0l2 9q-38-8-76 0z" fill="#0b0c0e"/>
+  <path d="M54 194q96-32 192 0l-18 64q-78-15-156 0z" fill="#0d1014"/><path d="M62 198q88-27 176 0l-15 53q-73-13-146 0z" fill="url(#gGlass)"/>
+  <path d="M50 212l17 52v78l-15 4zM250 212l-17 52v78l15 4zM52 356l15-3v76l-15 5zM248 356l-15-3v76l15 5zM52 452l15-5v66l-13 22zM248 452l-15-5v66l13 22z" fill="#12161b"/>
+  <path d="M84 276q66-9 132 0v54q-66-7-132 0z" fill="#12161b"/><path d="M90 281q60-8 120 0v20q-60-7-120 0z" fill="#4a535f" opacity=".5"/>
+  <g fill="none" stroke="var(--blk)" stroke-linecap="round"><path d="M88 352q0-10 10-10h104q10 0 10 10v144q0 10-10 10H98q-10 0-10-10z" stroke-width="8"/><path d="M90 368h120M90 392h120M90 416h120M90 440h120M90 464h120M90 486h120" stroke-width="5"/></g>
+  <path d="M70 520q80 14 160 0l7 22q-87 14-174 0z" fill="var(--paint1)"/><path d="M63 542q87 14 174 0l5 16q-92 14-184 0z" fill="url(#gGlass)"/>
+  <path d="M41 548l15 10 2 22-9-3q-8-12-8-29zM259 548l-15 10-2 22 9-3q8-12 8-29z" fill="url(#gLamp)"/>
+  <path d="M66 578q84 12 168 0l-6 10q-78 12-156 0z" fill="var(--blk)"/>
 </symbol>
 
 <g id="icons">
-<symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 16V9.5L4.5 5H14l3.5 4.5 3.5.8c.7.2 1 .7 1 1.4V16h-2.5M2 16h2.5M9.5 16h5M10 5v4.5M3 9.5h14.5"/><circle cx="7" cy="16.5" r="2.3"/><circle cx="17" cy="16.5" r="2.3"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></symbol>
 <symbol id="i-map" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></symbol>
 <symbol id="i-radio" viewBox="0 0 24 24"><path d="M12 13v8M8.200 15.800a5.400 5.400 0 1 1 7.600 0M5.300 18.700a9.500 9.500 0 1 1 13.400 0"/><circle class="f" cx="12" cy="12" r="1.900"/></symbol>
@@ -336,7 +347,7 @@ button.sel{outline:4px solid var(--blue);outline-offset:-4px}
   </section>
 
   <div class="dock">
-    <div><button class="db" data-go="truck" aria-label="Truck"><svg class="i"><use href="#i-truck"/></svg></button><div class="out">54°<small>outside</small></div></div>
+    <div><button class="db" data-go="truck" aria-label="Truck"><svg class="rig" viewBox="0 0 640 270"><use href="#side"/></svg></button><div class="out">54°<small>outside</small></div></div>
     <div><button class="db" data-go="home" aria-label="Home"><svg class="i"><use href="#i-home"/></svg></button><button class="db" data-go="radio" aria-label="Radio"><svg class="i"><use href="#i-radio"/></svg></button><button class="db" data-go="carplay" aria-label="CarPlay"><svg class="i"><use href="#i-link"/></svg></button><button class="db" data-go="trail" aria-label="Trail"><svg class="i"><use href="#i-trail"/></svg></button><button class="db" aria-label="Phone"><svg class="i"><use href="#i-phone"/></svg></button><button class="db" aria-label="Rear camera"><svg class="i"><use href="#i-cam"/></svg></button><button class="db" aria-label="All apps"><svg class="i"><use href="#i-apps"/></svg></button></div>
     <div class="r"><button class="db" data-vol="-1" aria-label="Volume down"><svg class="i"><use href="#i-voldn"/></svg></button><span class="vol" id="vol">18</span><button class="db" data-vol="1" aria-label="Volume up"><svg class="i"><use href="#i-volup"/></svg></button></div>
   </div>

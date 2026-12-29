@@ -25,7 +25,10 @@ Some answers are standard on every car. Others are Toyota-specific, and the
 | Tire pressures | Toyota `2130` or `221005` to `750` | Varies by year, needs testing |
 | Location, altitude, heading | Head unit GPS | High |
 
-The model year decides which of these apply. Request data comes from OBDb under CC BY-SA 4.0. If the
+The model year decides which of these apply. Voodoo Blue was listed only for the
+[2019 TRD Pro](https://autocolorcode.com/color-codes/toyota/4runner/), so this truck is probably a
+2019. **Confirm the year.** If so, OBDb's year filter skips tire request `2130`; try `221005` or
+`2115` first. Request data comes from OBDb under CC BY-SA 4.0. If the
 app ships its signal file, it needs attribution and any changes to that file shared alike.
 
 ## Getting the data: two routes
