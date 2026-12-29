@@ -55,6 +55,13 @@ That is a few posts, not proof. The one head-unit report for the EX did not name
 **The probe confirmed USB host support, and that the CarPlay dongle uses one port.** The T10 comes with
 two USB leads. Before buying, check that the second is free and see what `carinfoservice` supplies.
 
+**OBDLink EX, checked 2026-12-29:** $69.95 on [obdlink.com](https://www.obdlink.com/products/obdlink-ex/), rated 6.5 mA
+awake and under 1 mA asleep. Whether it sleeps while the radio stays on is unknown, so measure it.
+
+[Known fault](https://www.obdlink.com/support/ex/obdlink-ex-can-error-7-2-1): some revision 2.7.1 units made after June 2026
+lose contact with the car when USB voltage is above 5.10 V. OBDLink says it affects under 0.5% of users, and has paused
+production. Ask OBDLink which revision ships, buy from a seller with easy returns, and measure the radio's USB voltage.
+
 ## Getting it to Grafana
 
 ```
