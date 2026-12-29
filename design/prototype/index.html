@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4Runner Dash prototype</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Layout: fixed 1920-wide stage (720 to 1080 tall), scaled to the window.
+   Truck on the driver side, metrics in the middle, radio on the right, dock along the bottom.
+   CarPlay owns maps and music, so this has neither.
+   Sizes: 9.5in at 1920x720 is about 216 ppi, so 96px = 11mm touch target, 26px = 3mm smallest text. */
+:root{
+  --ground:#0e1013; --panel:#15181c; --raised:#20242a; --line:#2e333b;
+  --ink:#f3f5f7; --ink2:#a3abb6; --ink3:#6b7480;
+  --blue:#4b86ff; --amber:#f2a33a; --red:#ef4b45; --green:#3fbf7f;
+  --body1:#cfd4da; --body2:#8d959f; --body3:#596068; --glass:#1a1e24; --trim:#2a2e34; --tire:#262b32; --rim:#7d858f;
+  --shadow:0 10px 34px rgba(0,0,0,.45);
+  --font:"Figtree","Roboto",system-ui,sans-serif;
+  color-scheme:dark;
+}
+:root[data-theme=day]{
+  --ground:#eceef0; --panel:#f7f8f9; --raised:#ffffff; --line:#d8dce1;
+  --ink:#15181c; --ink2:#57606b; --ink3:#8a939e;
+  --blue:#2868e8; --amber:#b86a00; --red:#d3302b; --green:#1c8a55;
+  --body1:#fbfcfd; --body2:#c3c9d0; --body3:#8b939d; --glass:#2c333c; --trim:#3c424a; --tire:#1b1d20; --rim:#b9c0c8;
+  --shadow:0 8px 28px rgba(30,40,55,.18);
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--ground)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:4px solid var(--blue);outline-offset:-4px}
+svg{display:block}
+#stage{position:absolute;left:0;top:0;width:1920px;transform-origin:0 0;font:500 28px/1.25 var(--font);color:var(--ink);background:var(--ground);overflow:hidden;font-variant-numeric:tabular-nums}
+.i{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.i .f{fill:currentColor;stroke:none}
+.screen{position:absolute;inset:0 0 112px;display:none}
+[data-screen=home] .s-home,[data-screen=radio] .s-radio,[data-screen=carplay] .s-carplay,[data-screen=trail] .s-trail,[data-screen=truck] .s-truck,[data-screen=data] .s-data{display:flex}
+.sub{color:var(--ink2)} .dim{color:var(--ink3)}
+
+/* dock */
+.dock{position:absolute;left:0;right:0;bottom:0;height:112px;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 20px;z-index:5}
+.dock>div{display:flex;align-items:center;gap:8px}
+.dock .r{justify-content:flex-end}
+.db{width:104px;height:100px;display:grid;place-items:center;border-radius:20px;color:var(--ink2)}
+.db .i{width:52px;height:52px}
+.db.on{color:var(--ink);background:var(--raised)}
+.db:active{background:var(--raised)}
+.vol{font-size:34px;min-width:52px;text-align:center}
+.out{font-size:34px;padding-left:16px;line-height:1.05}.out small{display:block;font-size:26px;color:var(--ink2);font-weight:400}
+
+/* split */
+.drive{width:640px;background:var(--panel);border-right:1px solid var(--line);position:relative;display:flex;flex-direction:column;padding:0 20px 20px;flex:none}
+.dtop{display:flex;justify-content:space-between;align-items:flex-start;padding:20px 12px 0;position:relative;z-index:1}
+.gear{display:flex;gap:18px;font-size:32px;color:var(--ink3);font-weight:600;padding-top:8px}.gear .on{color:var(--ink)}
+.speed{text-align:center;position:absolute;left:0;right:0;top:12px}
+.speed b{font-size:148px;line-height:.95;font-weight:500;letter-spacing:-.04em;display:block}
+.speed span{color:var(--ink2);font-size:28px}
+.viz{flex:1;min-height:0;position:relative}
+.viz svg{position:absolute;inset:0;width:100%;height:100%}
+
+/* home */
+.fuel{padding:0 12px 4px}.fuel .row{display:flex;justify-content:space-between;align-items:baseline}
+.fuel b{font-size:44px;font-weight:500}.fuel span{color:var(--ink2)}
+.meter{height:12px;border-radius:6px;background:var(--line);position:relative;margin-top:14px}
+.meter i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--ink3)}
+.meter u{position:absolute;top:-7px;width:8px;height:26px;margin-left:-4px;border-radius:4px;background:var(--ink)}
+.fuel .meter i{background:var(--blue)}
+.met{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:1px;background:var(--line)}
+.met>div{background:var(--ground);padding:0 32px;display:flex;flex-direction:column;justify-content:center}
+.met span{color:var(--ink2)}.met b{font-size:64px;font-weight:500;line-height:1.1;letter-spacing:-.02em}.met small{font-size:28px;color:var(--ink2);font-weight:400;letter-spacing:0}
+.met .warn b,.met .warn span{color:var(--amber)}
+.fm{width:560px;background:var(--panel);border-left:1px solid var(--line);padding:22px 24px 20px;display:flex;flex-direction:column;flex:none}
+.fm .hd{display:flex;justify-content:space-between;color:var(--ink2);font-size:28px}
+.freq{font-size:112px;font-weight:500;line-height:1;letter-spacing:-.04em}.freq small{font-size:36px;color:var(--ink2);letter-spacing:0;margin-left:12px;font-weight:400}
+.fm .nm{font-size:32px;margin-top:4px}
+.seek{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:auto 0}
+.seek button,.fm .pr button{height:96px;border-radius:20px;background:var(--raised);display:flex;align-items:center;justify-content:center;gap:12px;font-size:32px}
+.fm .pr{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.fm .pr button{height:88px}
+.cp{height:100px;border-radius:20px;background:var(--blue);color:#fff;font-size:34px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}
+button.sel{outline:4px solid var(--blue);outline-offset:-4px}
+
+/* radio */
+.tuner{flex:1;min-width:0;padding:24px 44px 28px;display:flex;flex-direction:column}
+.tuner .hd{display:flex;justify-content:space-between;align-items:center}
+.band{display:flex;background:var(--raised);border-radius:20px;padding:6px}.band button{width:120px;height:76px;border-radius:15px;font-size:32px;color:var(--ink2)}.band .on{background:var(--blue);color:#fff}
+.tuner .mid{flex:1;display:grid;grid-template-columns:120px 1fr 120px;align-items:center;text-align:center}
+.tuner .mid button{height:150px;border-radius:28px;background:var(--raised);display:grid;place-items:center}.tuner .mid .i{width:60px;height:60px}
+.tuner .freq{font-size:200px}.tuner .freq small{font-size:48px}
+.tuner .nm{font-size:36px}.tuner .rds{color:var(--ink2);font-size:30px;margin-top:4px}
+.scale{height:120px;touch-action:none;cursor:ew-resize}.scale svg{width:100%;height:100%;overflow:visible}
+.presets{width:680px;background:var(--panel);border-left:1px solid var(--line);padding:24px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:14px;flex:none}
+.presets button{border-radius:22px;background:var(--raised);text-align:left;padding:0 28px}
+.presets b{display:block;font-size:52px;font-weight:500;line-height:1.1}.presets span{color:var(--ink2);font-size:28px}
+
+/* over CarPlay */
+.s-carplay{background:var(--ground)}
+.ph{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--ink3);font-size:36px;background:repeating-linear-gradient(135deg,var(--panel) 0 26px,var(--ground) 26px 52px)}
+.ph b{font-size:52px;font-weight:500;color:var(--ink2)}
+.pill{position:absolute;right:28px;bottom:28px;background:var(--panel);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);display:flex;height:112px;align-items:center;padding:0 12px}
+.pill div{padding:0 26px}.pill div+div{border-left:1px solid var(--line)}.pill span{display:block;font-size:26px;color:var(--ink2)}.pill b{font-size:40px;font-weight:500;line-height:1.1}
+.alert{position:absolute;left:50%;top:28px;transform:translateX(-50%);width:1060px;background:var(--panel);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);display:flex;align-items:center;gap:28px;padding:20px 20px 20px 32px}
+.alert .i{width:68px;height:68px;color:var(--amber)}.alert p{flex:1;font-size:30px;color:var(--ink2)}.alert b{display:block;font-size:38px;font-weight:600;color:var(--ink)}
+.alert button{height:96px;padding:0 34px;border-radius:20px;background:var(--raised);font-size:30px;font-weight:600}
+[data-screen=carplay] .screen{bottom:0}[data-screen=carplay] .dock{display:none}
+
+/* trail */
+.att{flex:1;min-width:0;background:var(--panel);display:flex;flex-direction:column;padding:16px 24px 28px}
+.dials{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:0}
+.dial{position:relative;min-height:0;display:flex;flex-direction:column}
+.dial svg{flex:1;min-height:0;width:100%}
+.dial .rd{text-align:center;margin-top:-8px}
+.dial .rd b{font-size:72px;font-weight:500;line-height:1;letter-spacing:-.03em}
+.dial .rd p{font-size:28px;color:var(--ink2);margin-top:2px}
+.tr{width:760px;border-left:1px solid var(--line);padding:24px 36px;display:flex;flex-direction:column;flex:none}
+.tr .row{display:flex;justify-content:space-between}.tr .row b{font-size:72px;font-weight:500;line-height:1.05;letter-spacing:-.02em;display:block}.tr span{font-size:28px;color:var(--ink2)}
+.tr .prof{flex:1;min-height:0;width:100%;margin:12px 0}
+.vit{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding:18px 0}
+.vit div+div{border-left:1px solid var(--line);padding-left:26px}
+.vit b{font-size:48px;font-weight:500;display:inline-block}.vit span{display:block}.vit small{font-size:28px;color:var(--ink2)}
+.rec{height:96px;background:var(--raised);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:30px;font-weight:600}
+.rec i{width:22px;height:22px;border-radius:50%;background:var(--red)}
+
+/* truck */
+.menu{width:400px;border-right:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:4px;background:var(--panel);flex:none}
+.menu button{height:92px;border-radius:18px;text-align:left;padding:0 24px;display:flex;align-items:center;gap:20px;font-size:32px;color:var(--ink2)}
+.menu .on{background:var(--raised);color:var(--ink)}
+.top{flex:1;position:relative;min-width:0}
+.top>svg{position:absolute;left:50%;top:50%;height:94%;transform:translate(-50%,-50%)}
+.psi{position:absolute;width:230px}.psi b{font-size:64px;font-weight:500;line-height:1}.psi small{font-size:28px;color:var(--ink2)}.psi span{display:block;font-size:26px;color:var(--ink2)}
+.psi.l{text-align:right;right:calc(50% + 150px)}.psi.rr{left:calc(50% + 150px)}
+.psi.f{top:15%}.psi.b{bottom:15%}
+.psi.low b,.psi.low span{color:var(--amber)}
+.side{width:620px;padding:24px 32px 20px;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);flex:none}
+.side dl{display:grid;grid-template-columns:1fr auto;row-gap:0;flex:1;align-content:space-evenly}
+.side dt{color:var(--ink2);font-size:30px}.side dd{font-size:34px;text-align:right}
+.bright{display:flex;align-items:center;gap:20px;height:80px;margin:8px 0 14px}
+.bright .bar{flex:1;height:60px;border-radius:16px;background:var(--raised);overflow:hidden}.bright .bar i{display:block;height:100%;width:62%;background:var(--ink2);opacity:.55}
+.tog{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.tog button{height:124px;border-radius:20px;background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:26px}
+.tog .on{background:var(--blue);color:#fff}
+
+/* live data */
+.plots{flex:1;min-width:0;padding:16px 28px 12px;display:flex;flex-direction:column;position:relative;touch-action:none}
+.plot{flex:1;min-height:0;display:grid;grid-template-columns:200px 1fr;border-bottom:1px solid var(--line);align-items:center}
+.plot span{display:block;font-size:26px;color:var(--ink2)}.plot b{font-size:52px;font-weight:500;line-height:1.05;letter-spacing:-.02em}.plot small{font-size:26px;color:var(--ink2)}
+.plot svg{width:100%;height:100%;overflow:visible}
+.axis{height:40px;margin-left:200px;padding-right:78px;display:flex;justify-content:space-between;align-items:end;font-size:26px;color:var(--ink2)}
+.log{width:520px;padding:24px 28px 20px;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);flex:none}
+.log h2{font-size:36px;font-weight:600;display:flex;align-items:center;gap:16px}.log h2 i{width:22px;height:22px;border-radius:50%;background:var(--red)}
+.log dl{display:grid;grid-template-columns:auto 1fr;flex:1;align-content:space-evenly}
+.log dt{color:var(--ink2);font-size:28px}.log dd{font-size:30px;text-align:right}
+.log button{height:96px;border-radius:20px;background:var(--raised);font-size:30px;font-weight:600;margin-top:12px}
+.log .go{background:var(--blue);color:#fff}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--body1)"/><stop offset=".55" stop-color="var(--body2)"/><stop offset="1" stop-color="var(--body3)"/></linearGradient>
+  <linearGradient id="gRoof" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--body3)"/><stop offset=".18" stop-color="var(--body2)"/><stop offset=".5" stop-color="var(--body1)"/><stop offset=".82" stop-color="var(--body2)"/><stop offset="1" stop-color="var(--body3)"/></linearGradient>
+  <linearGradient id="gGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a535f"/><stop offset="1" stop-color="var(--glass)"/></linearGradient>
+  <linearGradient id="gLamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a60"/><stop offset="1" stop-color="#b3201c"/></linearGradient>
+  <linearGradient id="gRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ink3)" stop-opacity="0"/><stop offset="1" stop-color="var(--ink2)" stop-opacity=".85"/></linearGradient>
+  <radialGradient id="gSh"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+</defs>
+
+<!-- rear view -->
+<symbol id="rear" viewBox="0 0 400 350">
+  <ellipse cx="200" cy="326" rx="190" ry="20" fill="url(#gSh)"/>
+  <rect x="50" y="236" width="62" height="92" rx="13" fill="var(--tire)"/><rect x="288" y="236" width="62" height="92" rx="13" fill="var(--tire)"/>
+  <path d="M112 268h176v26H112z" fill="var(--tire)"/>
+  <path d="M20 128q-12 0-12 12v16q0 9 10 9h26v-37zM380 128q12 0 12 12v16q0 9-10 9h-26v-37z" fill="var(--trim)"/>
+  <path d="M100 30h16v-9h168v9h16v7H100z" fill="var(--trim)"/>
+  <path d="M94 42q4-9 18-9h176q14 0 18 9l32 98q16 8 18 28l4 66q0 26-10 40H50q-10-14-10-40l4-66q2-20 18-28z" fill="url(#gBody)"/>
+  <path d="M96 44q3-8 16-8h176q13 0 16 8l4 13q-108-9-216 0z" fill="var(--body1)"/>
+  <path d="M104 63q96-8 192 0l24 76q-120 7-240 0z" fill="url(#gGlass)"/>
+  <path d="M150 58h100v5H150z" fill="#d8332d"/>
+  <path d="M200 136L158 122" stroke="var(--tire)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M48 154q18-8 38-8l6 10-3 62q-24 4-45 0z" fill="url(#gLamp)"/><path d="M352 154q-18-8-38-8l-6 10 3 62q24 4 45 0z" fill="url(#gLamp)"/>
+  <path d="M46 186q22 3 44 0l-1 14q-22 3-44 0zM354 186q-22 3-44 0l1 14q22 3 44 0z" fill="#ffd9d2" opacity=".75"/>
+  <path d="M98 168h204l-2 13H100z" fill="var(--body1)"/><path d="M98 181h204v3H98z" fill="var(--body3)"/>
+  <rect x="154" y="190" width="92" height="38" rx="5" fill="var(--trim)"/><rect x="163" y="196" width="74" height="27" rx="3" fill="var(--body1)"/>
+  <path d="M40 234h320q2 26-9 42l-19 14H68l-19-14q-11-16-9-42z" fill="var(--trim)"/>
+  <path d="M42 234h316v9q-158 7-316 0z" fill="var(--body2)"/>
+  <rect x="62" y="254" width="36" height="9" rx="3" fill="#a72a26"/><rect x="302" y="254" width="36" height="9" rx="3" fill="#a72a26"/>
+  <rect x="182" y="262" width="36" height="22" rx="3" fill="var(--tire)"/>
+</symbol>
+
+<!-- side view, nose right -->
+<symbol id="side" viewBox="0 0 640 270">
+  <ellipse cx="325" cy="254" rx="315" ry="13" fill="url(#gSh)"/>
+  <path d="M100 214h460v-24H100z" fill="var(--tire)"/>
+  <path d="M96 34h238l10 7v5H86v-5z" fill="var(--trim)"/>
+  <path d="M30 122L64 56q5-11 20-11h262q16 0 28 10l72 58 118 10q34 4 42 20l8 34q3 25-9 36l-34 3a66 66 0 0 0-128-6l-218 0a66 66 0 0 0-130 0H34q-13-2-14-18z" fill="url(#gBody)"/>
+  <path d="M24 156h588l3 9H23z" fill="var(--body3)" opacity=".35"/>
+  <path d="M112 62h-22q-8 0-12 8l-22 47h74l22-55zM168 62h76v55H146zM256 62h84q12 0 20 6l58 49H256z" fill="url(#gGlass)"/>
+  <path d="M250 122v84M146 122l14 40M428 122l4 60" stroke="var(--body3)" stroke-width="2.5" fill="none"/>
+  <path d="M206 134h28v7h-28zM374 134h28v7h-28z" fill="var(--trim)"/>
+  <path d="M400 100h26q8 0 8 9v12h-34z" fill="var(--trim)"/>
+  <path d="M564 134l38 5q6 8 9 20l-34-2q-10-8-13-23z" fill="#f4f6f8"/>
+  <path d="M612 172l7 24-9 17-28 2 6-36z" fill="var(--trim)"/>
+  <path d="M27 126l24 0-4 40H22z" fill="url(#gLamp)"/>
+  <path d="M20 184h72q-4 8-5 22l-52 4q-14-2-15-18z" fill="var(--trim)"/>
+  <path d="M232 206h202l8 11H224z" fill="var(--trim)"/>
+  <g id="whl"><circle cx="159" cy="206" r="50" fill="var(--tire)"/><circle cx="159" cy="206" r="31" fill="var(--rim)"/><circle cx="159" cy="206" r="25" fill="var(--trim)"/><path d="M159 179v54M135 192l48 28M135 220l48-28" stroke="var(--rim)" stroke-width="8"/><circle cx="159" cy="206" r="8" fill="var(--rim)"/></g>
+  <use href="#whl" x="352"/>
+</symbol>
+
+<!-- top view, nose up -->
+<symbol id="topv" viewBox="0 0 300 620">
+  <ellipse cx="150" cy="318" rx="150" ry="306" fill="url(#gSh)" opacity=".7"/>
+  <g fill="var(--tire)"><rect x="24" y="94" width="34" height="98" rx="11"/><rect x="242" y="94" width="34" height="98" rx="11"/><rect x="24" y="440" width="34" height="98" rx="11"/><rect x="242" y="440" width="34" height="98" rx="11"/></g>
+  <path d="M40 206H14q-8 0-8 9v14q0 8 9 8h27zM260 206h26q8 0 8 9v14q0 8-9 8h-27z" fill="var(--trim)"/>
+  <path d="M58 40q24-24 92-24t92 24q18 18 20 52v440q0 44-20 58-24 12-92 12t-92-12q-20-14-20-58V92q2-34 20-52z" fill="url(#gRoof)"/>
+  <path d="M62 38q26-20 88-20t88 20l-10 12q-32-12-78-12t-78 12z" fill="var(--trim)"/>
+  <path d="M48 58l22-14 14 6-28 30zM252 58l-22-14-14 6 28 30z" fill="#f4f6f8"/>
+  <path d="M84 64q66-14 132 0l14 112q-80-20-160 0z" fill="var(--body1)" opacity=".5"/>
+  <path d="M118 100h64l6 48h-76z" fill="none" stroke="var(--body3)" stroke-width="2.5"/>
+  <path d="M52 196q98-30 196 0l-20 66q-78-15-156 0z" fill="url(#gGlass)"/>
+  <path d="M48 212l18 56v84l-18 4zM252 212l-18 56v84l18 4zM48 364l18-4v76l-18 6zM252 364l-18-4v76l18 6zM48 450l18-6v72l-16 28zM252 450l-18-6v72l16 28z" fill="var(--glass)"/>
+  <path d="M72 268q78-13 156 0v256q-78 10-156 0z" fill="var(--body1)" opacity=".55"/>
+  <path d="M82 284v234M218 284v234" stroke="var(--trim)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M85 318h130M85 398h130M85 478h130" stroke="var(--trim)" stroke-width="5"/>
+  <rect x="104" y="280" width="92" height="26" rx="6" fill="var(--glass)"/>
+  <path d="M72 532q78 12 156 0l14 34q-92 14-184 0z" fill="url(#gGlass)"/>
+  <path d="M42 560l14 10-2 20q-10-8-12-30zM258 560l-14 10 2 20q10-8 12-30z" fill="url(#gLamp)"/>
+</symbol>
+
+<g id="icons">
+<symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 16V9.5L4.5 5H14l3.5 4.5 3.5.8c.7.2 1 .7 1 1.4V16h-2.5M2 16h2.5M9.5 16h5M10 5v4.5M3 9.5h14.5"/><circle cx="7" cy="16.5" r="2.3"/><circle cx="17" cy="16.5" r="2.3"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><path d="M12 13v8M8.200 15.800a5.400 5.400 0 1 1 7.600 0M5.300 18.700a9.500 9.500 0 1 1 13.400 0"/><circle class="f" cx="12" cy="12" r="1.900"/></symbol>
+<symbol id="i-trail" viewBox="0 0 24 24"><path d="M2 19L9 6l4.2 7.6L15.5 10 22 19z"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3.5h3.5l1.8 4.6-2.2 1.6a12 12 0 0 0 5.700 5.700l1.600-2.200 4.600 1.800V18.500a2 2 0 0 1-2 2A15.500 15.500 0 0 1 3 5.500a2 2 0 0 1 2-2z"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5.500l11-2V16"/><circle cx="6.300" cy="18" r="2.700"/><circle cx="17.300" cy="16" r="2.700"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path class="f" d="M10.500 8.700v6.600l5-3.300z"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><rect x="2.500" y="6.500" width="13" height="11" rx="2.500"/><path d="M15.500 10.500l6-3v9l-6-3"/></symbol>
+<symbol id="i-apps" viewBox="0 0 24 24"><g class="f"><circle cx="5.500" cy="5.500" r="1.900"/><circle cx="12" cy="5.500" r="1.900"/><circle cx="18.500" cy="5.500" r="1.900"/><circle cx="5.500" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="18.500" cy="12" r="1.900"/><circle cx="5.500" cy="18.500" r="1.900"/><circle cx="12" cy="18.500" r="1.900"/><circle cx="18.500" cy="18.500" r="1.900"/></g></symbol>
+<symbol id="i-voldn" viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4zM16.500 12h5"/></symbol>
+<symbol id="i-volup" viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4zM16.500 12h5M19 9.500v5"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path class="f" d="M19 5v14L8 12zM5 5h2.500v14H5z"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path class="f" d="M5 5v14l11-7zM16.500 5H19v14h-2.500z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path class="f" d="M6.500 4.500h4v15h-4zM13.500 4.500h4v15h-4z"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M6 21v-9a3 3 0 0 1 3-3h10M14.500 4.500L19 9l-4.500 4.500"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M18 21v-9a3 3 0 0 0-3-3H5M9.500 4.500L5 9l4.500 4.500"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></symbol>
+<symbol id="i-sig" viewBox="0 0 24 24"><path class="f" d="M3 16h3v4H3zM8 12.500h3V20H8zM13 8.500h3V20h-3zM18 4h3v16h-3z"/></symbol>
+<symbol id="i-bt" viewBox="0 0 24 24"><path d="M6.500 7.500l11 9L12 21V3l5.500 4.500-11 9"/></symbol>
+<symbol id="i-tire" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.500"/><path d="M12 3v5.500M12 15.500V21M3 12h5.500M15.500 12H21"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 13h4l3-8 5 14 3-8 1.500 2H22"/></symbol>
+<symbol id="i-trip" viewBox="0 0 24 24"><circle cx="6" cy="18.500" r="2.500"/><circle cx="18" cy="5.500" r="2.500"/><path d="M8.500 18.500H16a3.250 3.250 0 0 0 0-6.500H8a3.250 3.250 0 0 1 0-6.500h7.500"/></symbol>
+<symbol id="i-wr" viewBox="0 0 24 24"><path d="M20.500 6.500l-3.600 3.600-3-3 3.600-3.600a5.500 5.500 0 0 0-7 7L3.500 17.500a2.100 2.100 0 0 0 3 3l7-7a5.500 5.500 0 0 0 7-7z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500V5M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300L7 7M17 17l1.700 1.700M5.300 18.700L7 17M17 7l1.700-1.700"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></symbol>
+<symbol id="i-off" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="13" rx="2"/><path d="M3 21L21 3"/></symbol>
+</g>
+</svg>
+
+<main id="stage" data-screen="split">
+
+  <!-- 1. Home -->
+  <section class="screen s-home" aria-label="Home">
+    <div class="drive">
+      <div class="dtop"><div class="gear"><span>P</span><span>R</span><span>N</span><span class="on">D</span></div></div>
+      <div class="speed"><b>42</b><span>mph</span></div>
+      <div class="viz"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMax slice">
+        <path d="M282 150L-20 400M318 150L620 400" stroke="url(#gRoad)" stroke-width="7" fill="none"/>
+        <path d="M255 150L-420 400M345 150L1020 400" stroke="url(#gRoad)" stroke-width="5" stroke-dasharray="46 40" fill="none"/>
+        <use href="#rear" x="172" y="162" width="256" height="224"/></svg></div>
+      <div class="fuel"><div class="row"><div><b>212</b> <span>mi range</span></div><span>12.4 gal</span></div><div class="meter"><i style="left:0;width:54%"></i></div></div>
+    </div>
+    <div class="met">
+      <div><span>Engine</span><b>1,596 <small>rpm</small></b><div class="meter"><i style="left:12%;width:38%"></i><u style="left:27%"></u></div></div>
+      <div><span>Trans temp</span><b>196 <small>°F</small></b><div class="meter"><i style="left:30%;width:34%"></i><u style="left:48%"></u></div></div>
+      <div><span>Coolant</span><b>189 <small>°F</small></b><div class="meter"><i style="left:42%;width:26%"></i><u style="left:55%"></u></div></div>
+      <div><span>Battery</span><b>14.1 <small>V</small></b><div class="meter"><i style="left:40%;width:36%"></i><u style="left:60%"></u></div></div>
+      <div><span>This drive</span><b>18.6 <small>mpg</small></b></div>
+      <div class="warn"><span>Rear right tire low</span><b>26 <small>psi, add 6</small></b></div>
+    </div>
+    <div class="fm"><div class="hd"><span>FM radio</span><span>10:47</span></div>
+      <div class="freq"><span data-freq>98.7</span><small>MHz</small></div><div class="nm" data-name>Sample FM</div>
+      <div class="seek"><button data-seek="-1" aria-label="Seek down"><svg class="i"><use href="#i-prev"/></svg>Seek</button><button data-seek="1" aria-label="Seek up">Seek<svg class="i"><use href="#i-next"/></svg></button></div>
+      <div class="pr"><button data-pre="98.7">98.7</button><button data-pre="91.5">91.5</button><button data-pre="103.3">103.3</button><button data-pre="106.1">106.1</button></div>
+      <button class="cp" data-go="carplay"><svg class="i"><use href="#i-link"/></svg>Open CarPlay</button></div>
+  </section>
+
+  <!-- 2. Radio -->
+  <section class="screen s-radio" aria-label="Radio">
+    <div class="tuner"><div class="hd"><div class="band"><button class="on">FM</button><button>AM</button></div><span class="sub">10:47</span></div>
+      <div class="mid"><button data-seek="-1" aria-label="Seek down"><svg class="i"><use href="#i-prev"/></svg></button><div><div class="freq"><span data-freq>98.7</span><small>MHz</small></div><div class="nm" data-name>Sample FM</div><div class="rds">Sample Artist, Long Way Up</div></div><button data-seek="1" aria-label="Seek up"><svg class="i"><use href="#i-next"/></svg></button></div>
+      <div class="scale" id="scale"></div></div>
+    <div class="presets"><button data-pre="98.7"><b>98.7</b><span>Sample FM</span></button><button data-pre="91.5"><b>91.5</b><span>Public radio</span></button><button data-pre="103.3"><b>103.3</b><span>Classic rock</span></button><button data-pre="106.1"><b>106.1</b><span>Country</span></button><button data-pre="94.9"><b>94.9</b><span>Hip hop</span></button><button data-pre="89.3"><b>89.3</b><span>College radio</span></button></div>
+  </section>
+
+  <!-- 3. Over CarPlay -->
+  <section class="screen s-carplay" aria-label="Alert over CarPlay">
+    <div class="ph"><b>CarPlay fills the screen here</b>Placeholder, drawn by the radio's own app</div>
+    <div class="alert"><svg class="i"><use href="#i-tire"/></svg><p><b>Rear right tire is low</b>26 psi, add 6 psi</p><button data-go="truck">Show tires</button><button id="dismiss">Dismiss</button></div>
+    <button class="pill" data-go="home" aria-label="Back to the dash"><div><span>Trans</span><b>196°</b></div><div><span>Coolant</span><b>189°</b></div><div><span>Battery</span><b>14.1 V</b></div></button>
+  </section>
+
+  <!-- 6. Trail -->
+  <section class="screen s-trail" aria-label="Trail">
+    <div class="att"><div class="dials">
+        <div class="dial"><svg viewBox="0 0 380 330" data-dial="pitch"></svg><div class="rd"><b>12°</b><p>nose up, max 19°</p></div></div>
+        <div class="dial"><svg viewBox="0 0 380 330" data-dial="roll"></svg><div class="rd"><b>7°</b><p>leaning left, max 16°</p></div></div></div></div>
+    <div class="tr"><div class="row"><div><b>7,840 ft</b><span>elevation, up 1,260 ft</span></div><div><b>312°</b><span>northwest</span></div></div>
+      <svg class="prof" viewBox="0 0 688 150" preserveAspectRatio="none" role="img" aria-label="Elevation over the last 2.3 miles"><path d="M0 132C70 120 100 128 160 100s100-14 160-40 84-6 140-30 120-12 228-20V150H0z" fill="var(--blue)" opacity=".18"/><path d="M0 132C70 120 100 128 160 100s100-14 160-40 84-6 140-30 120-12 228-20" fill="none" stroke="var(--blue)" stroke-width="4" vector-effect="non-scaling-stroke"/></svg>
+      <div class="vit"><div><span>Trans temp</span><b>196</b> <small>°F</small></div><div><span>Coolant</span><b>189</b> <small>°F</small></div><div><span>Battery</span><b>14.1</b> <small>V</small></div></div>
+      <button class="rec"><i></i>Recording, 2.3 mi</button></div>
+  </section>
+
+  <!-- 4. Truck -->
+  <section class="screen s-truck" aria-label="Truck">
+    <nav class="menu"><button class="on" data-menu="truck"><svg class="i"><use href="#i-tire"/></svg>Tires</button><button data-menu="data"><svg class="i"><use href="#i-wave"/></svg>Live data</button><button><svg class="i"><use href="#i-trip"/></svg>Trips</button><button><svg class="i"><use href="#i-wr"/></svg>Service</button><button><svg class="i"><use href="#i-sun"/></svg>Display</button></nav>
+    <div class="top"><svg viewBox="0 0 300 620"><use href="#topv"/></svg>
+      <div class="psi l f"><b>33</b> <small>psi</small><span>Front left</span></div><div class="psi rr f"><b>33</b> <small>psi</small><span>Front right</span></div>
+      <div class="psi l b"><b>32</b> <small>psi</small><span>Rear left</span></div><div class="psi rr b low"><b>26</b> <small>psi</small><span>Low, add 6 psi</span></div></div>
+    <div class="side"><dl><dt>Range</dt><dd>212 mi</dd><dt>Odometer</dt><dd>84,310 mi</dd><dt>Oil change in</dt><dd>1,240 mi</dd><dt>Doors</dt><dd>All closed</dd></dl>
+      <div class="bright"><svg class="i"><use href="#i-sun"/></svg><div class="bar"><i></i></div></div>
+      <div class="tog"><button id="night"><svg class="i"><use href="#i-moon"/></svg>Night</button><button><svg class="i"><use href="#i-off"/></svg>Screen off</button><button><svg class="i"><use href="#i-cam"/></svg>Rear cam</button></div></div>
+  </section>
+
+  <!-- 5. Live data -->
+  <section class="screen s-data" aria-label="Live data">
+    <nav class="menu"><button data-menu="truck"><svg class="i"><use href="#i-tire"/></svg>Tires</button><button class="on" data-menu="data"><svg class="i"><use href="#i-wave"/></svg>Live data</button><button><svg class="i"><use href="#i-trip"/></svg>Trips</button><button><svg class="i"><use href="#i-wr"/></svg>Service</button><button><svg class="i"><use href="#i-sun"/></svg>Display</button></nav>
+    <div class="plots" id="plots"></div>
+    <div class="log"><h2><i></i>Recording this drive</h2>
+      <dl><dt>Signals</dt><dd>24</dd><dt>Adapter</dt><dd>Connected</dd><dt>Fault codes</dt><dd>None</dd><dt>Waiting to upload</dt><dd>3.1 MB</dd><dt>Last upload</dt><dd>Today 8:12 AM</dd></dl>
+      <button class="go">Mark this moment</button><button>Stop recording</button></div>
+  </section>
+
+  <div class="dock">
+    <div><button class="db" data-go="truck" aria-label="Truck"><svg class="i"><use href="#i-truck"/></svg></button><div class="out">54°<small>outside</small></div></div>
+    <div><button class="db" data-go="home" aria-label="Home"><svg class="i"><use href="#i-home"/></svg></button><button class="db" data-go="radio" aria-label="Radio"><svg class="i"><use href="#i-radio"/></svg></button><button class="db" data-go="carplay" aria-label="CarPlay"><svg class="i"><use href="#i-link"/></svg></button><button class="db" data-go="trail" aria-label="Trail"><svg class="i"><use href="#i-trail"/></svg></button><button class="db" aria-label="Phone"><svg class="i"><use href="#i-phone"/></svg></button><button class="db" aria-label="Rear camera"><svg class="i"><use href="#i-cam"/></svg></button><button class="db" aria-label="All apps"><svg class="i"><use href="#i-apps"/></svg></button></div>
+    <div class="r"><button class="db" data-vol="-1" aria-label="Volume down"><svg class="i"><use href="#i-voldn"/></svg></button><span class="vol" id="vol">18</span><button class="db" data-vol="1" aria-label="Volume up"><svg class="i"><use href="#i-volup"/></svg></button></div>
+  </div>
+</main>
+
+<script>
+// Every value on these screens is sample data. Hash picks the view: #home, #radio, #carplay, #truck, #data, #trail, plus "-day".
+const stage=document.getElementById('stage'),root=document.documentElement;
+function rng(s){return()=>(s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0,((s^s>>>14)>>>0)/4294967296)}
+
+/* ---- attitude dials ---- */
+function dial(el){const pitch=el.dataset.dial==='pitch',deg=pitch?-12:-7,cx=190,cy=178,R=160;let o='';
+  const pt=(a,r)=>{const t=a*Math.PI/180;return[cx+Math.cos(t)*r,cy+Math.sin(t)*r]};
+  const arc=(a,b,col,w)=>{const[p,q]=pt(a,R),[u,v]=pt(b,R);return`<path d="M${p} ${q}A${R} ${R} 0 0 1 ${u} ${v}" fill="none" stroke="${col}" stroke-width="${w}"/>`};
+  for(const base of[0,180]){o+=arc(base-30,base+30,'var(--line)',6)+arc(base-45,base-30,'var(--amber)',6)+arc(base+30,base+45,'var(--amber)',6);
+    for(let a=-45;a<=45;a+=15){const[x,y]=pt(base+a,R-10),[u,v]=pt(base+a,R-(a%45?20:26));o+=`<path d="M${x} ${y}L${u} ${v}" stroke="var(--ink3)" stroke-width="3"/>`}
+    const[p,q]=pt(base+deg,R+9),[u,v]=pt(base+deg,R-28);o+=`<path d="M${p} ${q}L${u} ${v}" stroke="var(--blue)" stroke-width="9" stroke-linecap="round"/>`}
+  o+=`<path d="M62 ${cy}H318" stroke="var(--line)" stroke-width="3" stroke-dasharray="3 10"/>`;
+  o+=pitch?`<g transform="rotate(${deg} ${cx} ${cy})"><use href="#side" x="70" y="118" width="240" height="101"/></g>`:`<g transform="rotate(${deg} ${cx} ${cy})"><use href="#rear" x="110" y="104" width="160" height="140"/></g>`;
+  el.innerHTML=o}
+
+/* ---- live data: small multiples on one shared 60 s time axis, one series each ---- */
+const N=240,sm=(a,b,t)=>{t=Math.min(1,Math.max(0,(t-a)/(b-a)));return t*t*(3-2*t)};
+const SIG=(()=>{const r=rng(3),v=[],rp=[],th=[],tt=[];for(let i=0;i<=N;i++){const t=i/N*60;
+  const sp=35-35*sm(4,13,t)+31*sm(19,33,t)+11*sm(38,50,t);v.push(sp);
+  const ac=t>19&&t<33?Math.sin((t-19)/14*Math.PI):t>38&&t<50?.6*Math.sin((t-38)/12*Math.PI):0,idle=t>=13&&t<=19;
+  const gear=sp<11?118:sp<21?82:sp<33?56:38;rp.push(Math.max(680,sp*gear)+(r()-.5)*36);
+  th.push(Math.max(0,(t>4&&t<13)||idle?0:13+ac*36+(r()-.5)*2.500));tt.push(191+5*sm(20,56,t)+(r()-.5)*.300)}
+  rp[N]=1596;th[N]=14;
+  return[['Speed','mph',v,0,60],['Engine','rpm',rp,0,3000],['Throttle','%',th,0,60],['Trans temp','°F',tt,180,220]]})();
+function plots(){const box=document.getElementById('plots'),fmt=x=>Math.round(x).toLocaleString('en-US');
+  box.innerHTML=SIG.map(([n,u,d,lo,hi])=>{const X=i=>i/N*640,Y=q=>92-(q-lo)/(hi-lo)*80,p=d.map((q,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(q).toFixed(1)).join('');
+    return`<div class="plot"><div><span>${n}</span><b>${fmt(d[N])}</b> <small>${u}</small></div><svg viewBox="0 0 720 104" preserveAspectRatio="none" role="img" aria-label="${n}, last 60 seconds"><path d="M0 12H640M0 92H640" stroke="var(--line)" stroke-width="1.500"/><path d="${p}L640 92L0 92Z" fill="var(--blue)" opacity=".13"/><path d="${p}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path class="cur" d="M640 6V98" stroke="var(--ink2)" stroke-width="2" vector-effect="non-scaling-stroke" opacity="0"/><text x="654" y="21" font-size="26" fill="var(--ink2)">${fmt(hi)}</text><text x="654" y="98" font-size="26" fill="var(--ink2)">${fmt(lo)}</text></svg></div>`}).join('')+'<div class="axis"><span id="when">60 s ago</span><span>30 s ago</span><span>now</span></div>';
+  const set=i=>[...box.querySelectorAll('.plot')].forEach((el,k)=>{el.querySelector('b').textContent=fmt(SIG[k][2][i]);const c=el.querySelector('.cur');c.setAttribute('d',`M${i/N*640} 6V98`);c.setAttribute('opacity',i===N?0:1);document.getElementById('when').textContent=i===N?'60 s ago':Math.round(60-i/4)+' s ago'});
+  box.onpointermove=e=>{const b=box.querySelector('svg').getBoundingClientRect(),q=(e.clientX-b.left)/(b.width*640/720);set(q<0||q>1?N:Math.round(q*N))};box.onpointerleave=()=>set(N)}
+plots();
+
+/* ---- radio: presets, seek and a draggable FM scale ---- */
+const NAMES={'98.7':'Sample FM','91.5':'Public radio','103.3':'Classic rock','106.1':'Country','94.9':'Hip hop','89.3':'College radio'},ST=Object.keys(NAMES).map(Number).sort((a,b)=>a-b);let fq=98.7;
+function tune(x){fq=Math.round((Math.min(107.9,Math.max(87.9,x))-87.9)/.2)*.2+87.9;const k=fq.toFixed(1);
+  document.querySelectorAll('[data-freq]').forEach(e=>e.textContent=k);document.querySelectorAll('[data-name]').forEach(e=>e.textContent=NAMES[k]||'No station name');document.querySelector('.rds').style.visibility=k==='98.7'?'':'hidden';
+  document.querySelectorAll('[data-pre]').forEach(e=>e.classList.toggle('sel',e.dataset.pre===k));
+  const X=m=>(m-87)/22*1100;let o='';for(let m=88;m<=108;m++){const b=m%4===0;o+=`<path d="M${X(m)} ${b?18:32}V62" stroke="var(--ink3)" stroke-width="3"/>`+(b?`<text x="${X(m)}" y="100" text-anchor="middle" font-size="28" fill="var(--ink2)">${m}</text>`:'')}
+  for(const m of ST)o+=`<circle cx="${X(m)}" cy="6" r="6" fill="var(--ink2)"/>`;
+  document.getElementById('scale').innerHTML=`<svg viewBox="0 0 1100 110">${o}<path d="M${X(fq)} 2V68" stroke="var(--blue)" stroke-width="8" stroke-linecap="round"/></svg>`}
+document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>tune(+b.dataset.pre));
+document.querySelectorAll('[data-seek]').forEach(b=>b.onclick=()=>tune(b.dataset.seek>0?ST.find(m=>m>fq+.05)??ST[0]:[...ST].reverse().find(m=>m<fq-.05)??ST[ST.length-1]));
+{const el=document.getElementById('scale'),mv=e=>{const m=el.firstChild.getScreenCTM();tune((e.clientX-m.e)/m.a/1100*22+87)};el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);mv(e)};el.onpointermove=e=>{if(e.buttons)mv(e)}}
+tune(98.7);
+
+function fit(){const h=Math.min(1080,Math.max(720,Math.round(1920*innerHeight/innerWidth))),k=Math.min(innerWidth/1920,innerHeight/h);stage.style.height=h+'px';stage.style.transform=`translate(${(innerWidth-1920*k)/2}px,${(innerHeight-h*k)/2}px) scale(${k})`}
+function show(){const[s,t]=(location.hash.slice(1)||'home').split('-');stage.dataset.screen=['home','radio','carplay','truck','trail','data'].includes(s)?s:'home';root.dataset.theme=t==='day'?'day':'night';
+  document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===(s==='data'?'truck':stage.dataset.screen)));document.getElementById('night').classList.toggle('on',t!=='day');fit()}
+const go=(s,t)=>{document.querySelector('.alert').style.display='';location.hash=s+(t==='day'?'-day':'')};
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go,root.dataset.theme));
+document.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>go(b.dataset.menu,root.dataset.theme));
+document.getElementById('dismiss').onclick=()=>document.querySelector('.alert').style.display='none';
+document.getElementById('night').onclick=()=>go(stage.dataset.screen,root.dataset.theme==='day'?'night':'day');
+document.querySelectorAll('[data-vol]').forEach(b=>b.onclick=()=>{const v=document.getElementById('vol');v.textContent=Math.max(0,Math.min(36,+v.textContent+ +b.dataset.vol))});
+document.querySelectorAll('[data-dial]').forEach(dial);
+addEventListener('hashchange',show);addEventListener('resize',fit);show();
+</script>
+</body>
+</html>
