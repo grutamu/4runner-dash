@@ -104,7 +104,8 @@ Rules for the app:
 
 ## Order of work
 
-1. Find out what `carinfoservice` really supplies. The probe confirmed it is installed and running.
+1. Done: see [what the truck and radio send](can-and-radio.md). RPM, coolant and transmission temperature are not
+   among it while parked, so they need the adapter below. Check once more on a drive.
 2. Choose and buy an adapter.
 3. Log one drive to a file, and compare it with the gauges.
 4. Add home upload and a first Grafana dashboard.

@@ -91,8 +91,8 @@ this unit has it and whether the CarPlay app is allowed, since split screen woul
 
 ## Proposed app
 
-- Kotlin and Jetpack Compose, installed over ADB and set as the home app. The stock launcher stays
-  installed as the way back.
+- Built as a small Java app around the prototype page instead of Compose, so the sketches are the interface.
+  Installed over ADB and set as the home app. The old launcher stays installed as the way back.
 - One vehicle-data layer with interchangeable sources: sample data, `carinfoservice`, OBD-II, and
   phone-style sensors (GPS). The interface can then be built without the truck.
 - The unit has no motion sensor, so pitch and roll on the Trail screen need a small USB or Bluetooth

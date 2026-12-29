@@ -1,0 +1,90 @@
+package dev.fourrunner.dash;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
+import android.tw.john.TWUtil;
+import android.util.Log;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.TreeMap;
+
+/**
+ * Topway message channel (/dev/tw). 0x501 carries what the CAN box decodes from the truck; 0x401, 0x402
+ * and 0x404 are the tuner. Everything received is kept as "latest value per message", raw, so an
+ * undecoded message is still visible.
+ */
+class TwLink {
+    static final int CAN = 0x501, TUNER = 0x401, PRESET = 0x402, TUNER_FLAGS = 0x404, SOURCE = 0x301;
+    private static final short[] IDS = {0x10a, 0x201, 0x202, 0x203, 0x301, 0x401, 0x402, 0x404, 0x405, 0x406, 0x501};
+
+    static class Frame { int what, id, arg2, count; String data; long at, changed; }
+    interface Listener { void onFrame(Frame f); }
+
+    private final TreeMap<Long, Frame> frames = new TreeMap<>();
+    private final Recorder log;
+    private TWUtil tw;
+    String status = "not opened";
+    Listener listener;
+
+    TwLink(Recorder log) { this.log = log; }
+
+    void open() {
+        try {
+            tw = new TWUtil();
+            int r = tw.open(IDS);
+            if (r != 0) { status = "open failed (" + r + ")"; tw = null; return; }
+            tw.start();
+            tw.addHandler("4runner-dash", new Handler(Looper.getMainLooper()) {
+                @Override public void handleMessage(Message m) { receive(m); }
+            });
+            status = "connected";
+            // Ask for the current tuner state. 255 is Topway's "report" argument.
+            send(TUNER, 255);
+            send(TUNER_FLAGS, 255);
+            send(PRESET, 255, 0);
+        } catch (Throwable t) { // the class only exists on Topway firmware
+            tw = null;
+            status = "unavailable: " + t;
+            Log.e("Dash", "TWUtil", t);
+        }
+    }
+
+    private void receive(Message m) {
+        String data = "";
+        if (m.obj instanceof byte[]) {
+            StringBuilder b = new StringBuilder();
+            for (byte x : (byte[]) m.obj) b.append(b.length() > 0 ? " " : "").append(String.format("%02X", x & 0xff));
+            data = b.toString();
+        } else if (m.obj != null) data = m.obj.toString();
+        // For CAN, presets and tuner messages arg1 says which value this is. Elsewhere keep the latest only.
+        long key = ((long) m.what << 16) | (m.arg1 & 0xffff);
+        long now = System.currentTimeMillis();
+        Frame f = frames.get(key);
+        boolean fresh = f == null;
+        if (fresh) { f = new Frame(); f.what = m.what; f.id = m.arg1; if (frames.size() < 400) frames.put(key, f); }
+        if (fresh || !data.equals(f.data) || (m.what != CAN && m.arg2 != f.arg2)) {
+            f.changed = now;
+            log.write("tw", String.format("%X/%X", m.what, m.arg1), m.arg2 + "|" + data);
+        }
+        f.data = data; f.arg2 = m.arg2; f.at = now; f.count++;
+        if (listener != null) listener.onFrame(f);
+    }
+
+    boolean send(int what, int arg1) {
+        try { return tw != null && tw.write(what, arg1) >= 0; } catch (Throwable t) { return false; }
+    }
+    boolean send(int what, int arg1, int arg2) {
+        try { return tw != null && tw.write(what, arg1, arg2) >= 0; } catch (Throwable t) { return false; }
+    }
+
+    static JSONObject json(Frame f) throws org.json.JSONException {
+        return new JSONObject().put("what", f.what).put("id", f.id).put("arg2", f.arg2).put("data", f.data)
+            .put("n", f.count).put("at", f.at).put("changed", f.changed);
+    }
+    JSONArray all() {
+        JSONArray a = new JSONArray();
+        try { for (Frame f : frames.values()) a.put(json(f)); } catch (org.json.JSONException e) { Log.e("Dash", "json", e); }
+        return a;
+    }
+}

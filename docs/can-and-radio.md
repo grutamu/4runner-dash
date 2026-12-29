@@ -1,0 +1,47 @@
+# What this truck and radio really send
+
+Measured on the truck on 2026-12-29, parked with the engine running. The layouts come from how the radio's own
+apps read the same messages. The CAN box plugged in behind the radio decides what gets through; it passes on
+only a small part of what the truck knows.
+
+## From the CAN box
+
+Topway message `0x501`, about once a second each. `arg1` is the ID.
+
+| ID | Example | Meaning | Status |
+|---|---|---|---|
+| 0x21 | `00 00 00 00 00 7B 01` | Average speed x10, minutes driven, range (0x7B = 123), unit (1 = miles) | Range confirmed counting down |
+| 0x22 | `01 00 00` | Fuel use right now, x10 | Needs a drive |
+| 0x23 | `01 00 A0 00 9B ...` | Average x10 (0xA0 = 16.0), then the last five trips | Plausible; compare with the truck's display |
+| 0x24 | `00 03` | Doors and other body switches | Not decoded: open a door and see what changes |
+| 0x25 | `07 40 40 40 40 40` | Tires | All five identical, so probably a placeholder. Not shown as pressure |
+| 0x26 | `20 00 00 00 00 00` | Vehicle settings | Not decoded |
+| 0x27 | `01 FF FF ...` | Fuel use, minute by minute | Empty while parked |
+
+The first byte of 0x22 and 0x23 is a unit in the radio's code, where 1 means km/L. Here it flips between 0 and 1
+while the values stay the same, and 16 km/L is not possible for this truck, so the app treats them as mpg.
+
+**Not supplied while parked and idling:** RPM, coolant, transmission temperature, gear, throttle, fuel level,
+odometer, outside temperature. `com.tw.carinfoservice` has a slot for each, but returns -1, or 0 for RPM with
+the engine running. These need an OBD-II adapter. A drive could still reveal messages that are not sent when parked.
+
+`carinfoservice` does supply battery voltage, measured by the radio.
+
+## Tuner
+
+| Message | Meaning |
+|---|---|
+| receive 0x401, arg1 0 | Bytes 2-3 are the frequency (0x24FE = 94.70 MHz), byte 4 program type, then 8 characters |
+| receive 0x404, arg1 0 | Station text (RDS), 8 characters at a time |
+| receive 0x402 | A saved preset. None received so far |
+| send 0x401, 1, 0 or 1 | Seek. Direction not confirmed |
+| send 0x401, 2, 0 or 1 | Step. Direction not confirmed |
+| send 0x401, 5, 0-2 | Change band |
+| send 0x401, 8, n | **Overwrites preset n.** The app does not use it |
+
+No command to tune straight to a frequency has been found, so the scale on the Radio screen is display only.
+
+## Volume
+
+`com.tw.service.xt`, bind action `com.tw.service.xt.CommandService.Bind`: 40 up, 41 down, 46 report. Register a
+callback with 1 to be told about changes.
