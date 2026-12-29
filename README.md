@@ -21,7 +21,8 @@ Presets, seek, and a scale to drag along.
 ![Radio, night](design/sketches/2-radio-night.png)
 
 ### 3. Over CarPlay
-An alert and a small readout that stay visible while CarPlay fills the screen. Untested; see
+An alert and a small readout that stay visible while CarPlay fills the screen. The alert works on the radio;
+the readout is not built yet. See
 [head unit research](docs/head-unit.md#showing-things-over-carplay).
 ![Over CarPlay, night](design/sketches/3-over-carplay-night.png)
 

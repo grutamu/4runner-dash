@@ -81,13 +81,8 @@ must not fight it for the tuner.
 
 ## Showing things over CarPlay
 
-Android lets an app draw over others once the owner grants permission, which is how sketch 3 would
-work. No report was found of anyone doing this over CarPlay on a TS10, so **test it early**. If it
-does not work, the fallbacks are an alert sound, or bringing the dash to the front for serious
-alerts only.
-
-The V4 listing advertises split screen but excludes some preinstalled apps. **Check** whether
-this unit has it and whether the CarPlay app is allowed, since split screen would allow a permanent metrics strip beside CarPlay.
+**Works.** The owner saw the app's test banner on top of CarPlay on 2026-12-29. It uses Android's "display over
+other apps" permission. A permanent readout over CarPlay (sketch 3) can use the same method; not built yet.
 
 ## Proposed app
 
