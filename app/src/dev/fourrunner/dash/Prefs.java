@@ -1,0 +1,45 @@
+package dev.fourrunner.dash;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.json.JSONObject;
+
+/** Every switch and saved value. Only the keys listed here can be read or changed from the page. */
+class Prefs {
+    static final Map<String, String> DEFAULTS = new LinkedHashMap<>();
+    static {
+        String[][] d = {
+            // Drawn over CarPlay. Starts off until it has been checked against the backup camera in the truck.
+            {"readout", "0"}, {"readoutCorner", "br"},
+            {"battery", "1"}, {"lowVolts", "12.8"},
+            {"trips", "1"},
+            {"range", "1"}, {"rangeMiles", "40"},
+            {"trail", "1"},
+            {"path", "0"},   // saves location on the radio
+            {"autoNight", "1"},
+            {"service", "1"}, {"odo", "0"}, {"oilEvery", "10000"}, {"oilAt", "0"}, {"tiresEvery", "5000"}, {"tiresAt", "0"},
+            {"favorites", "1"}, {"favoriteApps", "[]"},
+            {"upload", "0"}, {"uploadUrl", ""},   // sends drive data over Wi-Fi
+            {"doors", "1"}, {"doorNames", "{}"},
+            {"stations", "1"}, {"stationList", "[]"}};
+        for (String[] x : d) DEFAULTS.put(x[0], x[1]);
+    }
+    private final SharedPreferences p;
+    Prefs(Context c) { p = c.getSharedPreferences("dash", Context.MODE_PRIVATE); }
+
+    String get(String k) { return p.getString(k, DEFAULTS.get(k)); }
+    boolean on(String k) { return "1".equals(get(k)); }
+    double num(String k) { try { return Double.parseDouble(get(k)); } catch (RuntimeException e) { return Double.parseDouble(DEFAULTS.get(k)); } }
+    boolean set(String k, String v) {
+        if (!DEFAULTS.containsKey(k) || v == null || v.length() > 4000) return false;
+        p.edit().putString(k, v).apply();
+        return true;
+    }
+    JSONObject json() throws org.json.JSONException {
+        JSONObject o = new JSONObject();
+        for (String k : DEFAULTS.keySet()) o.put(k, get(k));
+        return o;
+    }
+}

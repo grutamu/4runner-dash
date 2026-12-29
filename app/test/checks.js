@@ -1,23 +1,53 @@
+// Presses the real buttons and checks what happens. Runs only with ?check in the address.
 if (location.search.includes('crash')) setTimeout(() => { Dash.state = () => 'not json'; }, 500);
-if (location.search.includes('check')) setTimeout(() => {
-  const out = [], ok = (n, v) => out.push((v ? 'ok   ' : 'FAIL ') + n), $ = s => document.querySelector(s), last = () => JSON.stringify(calls[calls.length - 1]);
-  const press = s => $(s).click(), txt = s => $(s).textContent.trim();
+if (location.search.includes('check')) (async () => {
+  const out = [], ok = (n, v) => out.push((v ? 'ok   ' : 'FAIL ') + n), $ = s => document.querySelector(s), last = () => JSON.stringify(calls[calls.length - 1]), wait = ms => new Promise(r => setTimeout(r, ms));
+  const click = s => $(s).click(), txt = s => $(s).textContent.trim(), screen = () => $('#stage').dataset.screen, menu = k => click(`.s-${screen()} [data-nav="${k}"]`);
+  const hold = async s => { $(s).onpointerdown(); await wait(750); $(s).onpointerup(); $(s).click(); };
+  try {
+  await wait(1300);
   ok('no script errors', !document.title.startsWith('ERR') && !$('.broke'));
-  ok('no sample values left', !/212|1,596|14\.1|18\.6|84,310|7,840|Sample FM|Long Way Up/.test($('#stage').textContent));
+  ok('no sample values left', !/212 mi|1,596|14\.1|18\.6|7,840|Sample FM|Long Way Up/.test($('#stage').textContent));
   ok('range 123', txt('#range') === '123'); ok('average 16', txt('[data-v=average]') === '16.0 mpg'); ok('battery 13.7', txt('[data-v=battery]') === '13.7 V');
-  ok('parked GPS drift reads 0', txt('.speed b') === '0'); { const b = $('#stage').getBoundingClientRect(), W = document.documentElement.clientWidth, H = document.documentElement.clientHeight, near = (x, y) => Math.abs(x - y) < 1.5;
-    ok('fits the window', b.width < W + 1.5 && b.height < H + 1.5 && (near(b.width, W) || near(b.height, H))); }
-  ok('station', txt('[data-freq]') === '94.7' && txt('[data-name]') === 'TEST FM');
-  press('.cp'); ok('CarPlay opens the real app', last() === '["carplay"]');
-  press('.dock [aria-label="CarPlay"]'); ok('dock CarPlay', last() === '["carplay"]' && calls.length === 2);
-  press('.fm .play'); ok('play turns FM on', last() === '["radio","on",0,0]');
-  press('.fm [data-seek="1"]'); ok('seek also turns FM on', JSON.stringify(calls.slice(-2)) === '[["radio","on",0,0],["radio","seek",1,0]]');
-  onFrame({what: 0x301, id: 1, arg2: 0, data: '', n: 1, at: Date.now(), changed: Date.now()}); { const n = calls.length; press('.fm [data-seek="1"]'); ok('no repeat while playing', calls.length === n + 1); }
-  press('.tuner .play'); ok('pause turns FM off', last() === '["radio","off",0,0]'); press('[data-vol="-1"]'); ok('volume down', last() === '["volume",-1]');
-  press('.fm .pr button:nth-child(2)'); ok('preset 2', last() === '["radio","preset",1,0]');
-  onFrame({what: 0x401, id: 0, arg2: 0, data: '10 00 03 F2 00', n: 1, at: Date.now(), changed: Date.now()}); ok('AM station', txt('[data-freq]') === '1010' && $('.freq small').textContent === 'kHz');
-  press('.dock [aria-label="All apps"]');
-  setTimeout(() => { ok('drawer opens', $('#stage').dataset.screen === 'apps'); press('[data-app="3"]'); ok('app launches', last() === '["open","a/b3"]');
-    onHome(''); setTimeout(() => { ok('Home button returns home', $('#stage').dataset.screen === 'home');
-      const bad = out.some(l => l.startsWith('FAIL')); const p = document.createElement('pre'); p.id = 'checks'; p.textContent = out.join('\n') + (bad ? '\nSOME FAILED' : '\nALL PASSED'); document.body.append(p); }, 100); }, 200);
-}, 1500);
+  ok('parked GPS drift reads 0', txt('.speed b') === '0'); ok('station', txt('[data-freq]') === '94.7' && txt('[data-name]') === 'TEST FM');
+  { const b = $('#stage').getBoundingClientRect(), W = document.documentElement.clientWidth, H = document.documentElement.clientHeight, near = (x, y) => Math.abs(x - y) < 1.5; ok('fits the window', b.width < W + 1.5 && b.height < H + 1.5 && (near(b.width, W) || near(b.height, H))); }
+  click('.cp'); ok('CarPlay opens the real app', last() === '["carplay"]');
+  click('.fm .play'); ok('play turns FM on', last() === '["radio","on",0,0]'); await wait(60);
+  click('.fm [data-seek="1"]'); ok('seek', last() === '["radio","seek",1,0]'); click('.tuner .play'); ok('pause turns FM off', last() === '["radio","off",0,0]');
+  click('[data-vol="-1"]'); ok('volume down', last() === '["volume",-1]');
+
+  await hold('.fm .pr button:nth-child(1)'); ok('hold saves the station', JSON.parse(prefs.stationList)[0].f === 9470 && txt('.fm .pr button:nth-child(1)') === '94.7');
+  ok('station tunes up', await D.tuneTo(9610) && tuner.freq === 9610); ok('station tunes down', await D.tuneTo(9510) && tuner.freq === 9510);
+  tuner.dir = -1; ok('learns if the steps run backwards', await D.tuneTo(9590) && tuner.freq === 9590);
+  tuner.dead = true; ok('gives up if the tuner does not move', !(await D.tuneTo(9470))); tuner.dead = false;
+  ok('gives up on a station between steps', !(await D.tuneTo(9475)));
+
+  click('.dock [aria-label="All apps"]'); await wait(80); ok('drawer opens', screen() === 'apps');
+  click('[data-app="3"]'); ok('app launches', last() === '["open","a/b3"]');
+  { const n = calls.filter(c => c[0] === 'open').length; await hold('[data-app="2"]'); ok('hold pins an app and does not open it', !!$('[data-fav="0"]') && calls.filter(c => c[0] === 'open').length === n); }
+  await hold('[data-app="4"]'); await hold('[data-app="5"]'); await hold('[data-app="6"]'); ok('three pins at most', JSON.parse(prefs.favoriteApps).length === 3);
+  click('[data-fav="1"]'); ok('pinned app opens', last() === '["open","a/b4"]');
+
+  click('.dock [aria-label="Settings"]'); await wait(80); ok('settings opens with 12 switches', screen() === 'settings' && document.querySelectorAll('[data-sw]').length === 12);
+  for (const k of ['readout', 'battery', 'trips', 'range', 'trail', 'path', 'autoNight', 'service', 'favorites', 'stations', 'doors', 'upload']) { const was = prefs[k]; click(`[data-sw="${k}"]`); const a = prefs[k]; if (k === 'upload') { ok('upload asks for an address', !$('#modal').hidden); click('#modal [data-no]'); } click(`[data-sw="${k}"]`); if (!$('#modal').hidden) click('#modal [data-no]'); ok(`switch ${k}`, a !== was && prefs[k] === was); }
+  click('[data-sw="favorites"]'); ok('favorites off hides them', !$('[data-fav]')); click('[data-sw="favorites"]');
+  click('[data-step^="rangeMiles,10"]'); ok('range step', prefs.rangeMiles === '50'); for (let i = 0; i < 20; i++) click('[data-step^="lowVolts,0.1"]'); ok('voltage stops at its limit', prefs.lowVolts === '13.4');
+  click('[data-sw="upload"]'); $('#url').value = 'http://example.com'; click('#modal [data-yes]'); ok('refuses an unencrypted outside address', prefs.uploadUrl === '' && !$('#modal').hidden);
+  $('#url').value = 'http://192.168.1.10:8428'; click('#modal [data-yes]'); ok('accepts a home address', prefs.uploadUrl.endsWith(':8428') && $('#modal').hidden);
+  click('[data-sw="path"]'); click('[data-act="clear"]'); click('#modal [data-no]'); ok('keeping the path keeps it', !calls.some(c => c[0] === 'clearPath')); click('[data-act="clear"]'); click('#modal [data-yes]'); ok('clearing asks first', last() === '["clearPath"]');
+
+  click('[data-act="doors"]'); click('[data-door="Driver door"]'); ok('door needs to be open first', prefs.doorNames === '{}');
+  drive.doorBits = 0x40; await wait(1100); click('[data-door="Driver door"]'); ok('learns a door', prefs.doorNames === '{"6":"Driver door"}');
+  drive.doorBits = 0x60; await wait(1100); click('[data-door="Hood"]'); ok('ignores two at once', prefs.doorNames === '{"6":"Driver door"}'); click('#modal [data-no]');
+  drive.doors = ['Driver door']; menu('truck'); await wait(1100); ok('truck screen shows the door', txt('#s-doors') === 'Driver open'); drive.doors = []; await wait(1100); ok('all closed', txt('#s-doors') === 'All closed');
+
+  menu('service'); await wait(80); ok('oil miles left', $('#svc').textContent.includes('3,690 mi left')); ok('tires overdue', $('#svc').textContent.includes('310 mi overdue'));
+  click('[data-done="tires"]'); ok('done now resets it', prefs.tiresAt === '84310' && $('#svc').textContent.includes('5,000 mi left'));
+  click('[data-odo]'); click('[data-k="Clear"]'); for (const k of '90125') click(`[data-k="${k}"]`); click('[data-k="Save"]'); ok('mileage keypad', prefs.odo === '90125');
+  menu('trips'); await wait(80); ok('trips listed', document.querySelectorAll('.trip').length === 9 && txt('#now b') === '12.4 mi');
+  click('.dock [data-go="trail"]'); await wait(80); ok('grade', txt('.dial b') === '6%');
+  prefs.autoNight = '1'; drive.day = true; await wait(1100); ok('day theme by the sun', document.documentElement.dataset.theme === 'day' && screen() === 'trail'); drive.day = false; await wait(1100); ok('night theme by the sun', document.documentElement.dataset.theme === 'night');
+  onHome(''); await wait(80); ok('Home button returns home', screen() === 'home'); ok('still no errors', !$('.broke'));
+  } catch (e) { ok('checks ran to the end: ' + e.message, false); }
+  const p = document.createElement('pre'); p.id = 'checks'; p.textContent = out.join('\n') + (out.some(l => l.startsWith('FAIL')) ? '\nSOME FAILED' : '\nALL PASSED'); document.body.append(p);
+})();

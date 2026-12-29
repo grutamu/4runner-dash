@@ -7,12 +7,17 @@ public class App extends Application {
     TwLink tw;
     CarInfo car;
     Recorder log;
+    Engine engine;
+    Volume volume;
 
     @Override public void onCreate() {
         super.onCreate();
         log = new Recorder(this);
         tw = new TwLink(log);
         car = new CarInfo(this, log);
+        engine = new Engine(this, car);
+        tw.listeners.add(engine::frame);
+        volume = new Volume(this, r -> engine.setReverse(r));
         tw.open();
         car.bind();
     }

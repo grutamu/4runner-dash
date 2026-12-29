@@ -2,7 +2,7 @@
 // Rule: a value the radio does not supply shows as a dash. Nothing here falls back to the sample numbers.
 (() => {
 if (!window.Dash) return;
-// live.css keeps the page hidden until everything below has run, so sample numbers can never appear.
+// live.css keeps the page hidden until this and features.js have run, so sample numbers can never appear.
 let failed = false;
 function fail(e) {
   if (failed) return; failed = true; console.error('dash failed', e);
@@ -16,7 +16,8 @@ const icon = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const set = (el, v, unit = '') => { if (!el) return; const none = v === null || v === undefined; el.classList.toggle('none', none);
   el.innerHTML = none ? '–' : `${esc(v)}${unit ? ` <small>${unit}</small>` : ''}`; };
-const S = {can: {}, frames: new Map(), car: {}, gps: {}, radio: {band: 0, presets: []}, plots: {}};
+const S = {can: {}, frames: new Map(), car: {}, gps: {}, radio: {band: 0, presets: []}, plots: {}, drive: {}, prefs: {}};
+window.D = {S, $, $$, set, esc, icon};
 const FM = f => f >= 6400 && f <= 10800;
 
 /* ---------- screens ---------- */
@@ -38,6 +39,7 @@ $('.dock').insertAdjacentHTML('beforebegin', `
   </section>`);
 const plain = go;
 const nav = s => { plain(s, root.dataset.theme); if (s === 'apps') loadApps(); };
+Object.assign(D, {plain, nav, apps: () => apps});
 $$('[data-go]').forEach(b => b.onclick = () => b.dataset.go === 'carplay' ? (Dash.carplay() || say('The CarPlay app is not installed')) : nav(b.dataset.go));
 const dock = l => $(`.dock [aria-label="${l}"]`);
 Object.assign(dock('All apps').dataset, {go: 'apps'}); dock('All apps').onclick = () => nav('apps');
@@ -53,9 +55,9 @@ function loadApps() {
   if (apps) return;
   setTimeout(() => { apps = JSON.parse(Dash.apps());
     $('.s-apps .grid').innerHTML = apps.map((a, i) => `<button data-app="${i}"><img src="${a.icon}" alt=""><span>${esc(a.name)}</span></button>`).join('');
-    $$('[data-app]').forEach(b => b.onclick = () => Dash.open(apps[b.dataset.app].id)); }, 30);
+    $$('[data-app]').forEach(b => b.onclick = () => Dash.open(apps[b.dataset.app].id)); if (D.onApps) D.onApps(); }, 30);
 }
-window.onAppsChanged = () => { apps = null; if (stage.dataset.screen === 'apps') loadApps(); };
+window.onAppsChanged = () => { apps = null; loadApps(); };
 
 /* ---------- home ---------- */
 $('.gear').style.visibility = 'hidden';                       // the truck has not reported a gear yet
@@ -101,6 +103,7 @@ function radio() {
   $$('[data-name]').forEach(e => e.textContent = r.name || (on ? 'No station name' : 'Tuner has not reported'));
   $('.fm .hd span').textContent = on && !fm ? 'AM radio' : 'FM radio';
   $$('.band button').forEach((b, i) => b.classList.toggle('on', on ? (i === 0) === fm : i === 0));
+  if (D.presets && D.presets()) return; // the dash's own saved stations
   [['.fm .pr button', (p) => mhz(p.f)], ['.presets button', (p) => `<b>${mhz(p.f)}</b><span>${esc(p.name || '')}</span>`]].forEach(([q, h]) => $$(q).forEach((b, i) => {
     const p = r.presets[i], ok = p && p.f > 0; b.innerHTML = ok ? h(p) : '<span class="none">–</span>'; b.classList.toggle('sel', !!ok && p.f === r.freq);
     b.onclick = () => { if (ok) { sound(); Dash.radio('preset', i, r.band); } }; }));
@@ -108,6 +111,7 @@ function radio() {
 $('.rds').textContent = ''; // the prototype still toggles it, so keep the element
 // Tuning is silent until the tuner is the audio source, so every tuning button also turns the sound on.
 const sound = () => { if (S.source !== 1) Dash.radio('on', 0, 0); };
+Object.assign(D, {sound, radio});
 const PLAY = '<svg class="i" viewBox="0 0 24 24"><path class="f" d="M7 4.500v15l12.500-7.500z"/></svg>';
 $$('.fm .seek button').forEach(b => { b.innerHTML = icon(b.dataset.seek > 0 ? 'next' : 'prev'); });
 $('.fm .seek button').insertAdjacentHTML('afterend', '<button class="play"></button>');
@@ -126,13 +130,9 @@ const clocks = [$('.fm .hd span:last-child'), $('.tuner .hd .sub')];
 $('#night').onclick = () => { plain(stage.dataset.screen, root.dataset.theme === 'day' ? 'night' : 'day'); };
 
 /* ---------- truck, trail and live data: only what is real ---------- */
-$$('.menu button:not([data-menu])').forEach(b => b.remove());
-$$('.menu').forEach(m => m.insertAdjacentHTML('beforeend', `<button data-t>${icon('wr')}Test</button>`));
-$$('[data-t]').forEach(b => b.onclick = () => nav('test'));
 $$('.psi').forEach((p, i) => { p.classList.remove('low'); set($('b', p), null); $('small', p).textContent = ''; $('span', p).textContent = ['Front left', 'Front right', 'Rear left', 'Rear right'][i]; });
-$('.side dl').innerHTML = '<dt>Range</dt><dd id="s-range"></dd><dt>Average</dt><dd id="s-avg"></dd><dt>Battery</dt><dd id="s-bat"></dd><dt>Tires</dt><dd>Not confirmed</dd>';
+$('.side dl').innerHTML = '<dt>Range</dt><dd id="s-range"></dd><dt>Average</dt><dd id="s-avg"></dd><dt>Battery</dt><dd id="s-bat"></dd><dt>Tires</dt><dd>Not confirmed</dd><dt>Doors</dt><dd id="s-doors"></dd>';
 $('.bright').remove(); $$('.tog button:not(#night)').forEach(b => b.remove());
-$$('.dial').forEach((d, i) => { $('b', d).textContent = '–'; $('p', d).textContent = i ? 'roll needs a sensor' : 'pitch needs a sensor'; });
 { const T = $('.tr'); $('.prof', T).style.visibility = 'hidden'; const [e, h] = $$('.row>div', T); e.innerHTML = '<b id="r-alt"></b><span>elevation</span>'; h.innerHTML = '<b id="r-head"></b><span>heading</span>';
   $('.vit', T).innerHTML = '<div><span>Battery</span><b id="r-bat"></b></div><div><span>Average</span><b id="r-avg"></b></div><div><span>Range</span><b id="r-range"></b></div>'; $('.rec', T).remove(); }
 $('.log dl').innerHTML = '<dt>Truck messages</dt><dd id="l-can"></dd><dt>Changes saved</dt><dd id="l-lines"></dd><dt>Data adapter</dt><dd>Not fitted</dd>';
@@ -168,15 +168,13 @@ function test(s) {
 }
 
 /* ---------- once a second ---------- */
-window.onGps = g => { S.gps = {...g, at: Date.now()}; };
 function tick() {
   if (failed) return;
   const s = JSON.parse(Dash.state()), now = Date.now(); S.car = s.values || {};
-  const fresh = now - (S.gps.at || 0) < 5000, live = now - (S.can.at || 0) < 10000, c = live ? S.can : {};
-  S.speed = fresh && S.gps.speed != null ? S.gps.speed * 2.23694 : null; if (S.speed != null && S.speed < 1.5) S.speed = 0; // GPS drifts while parked
-  S.alt = fresh && S.gps.alt != null ? S.gps.alt * 3.28084 : null;
-  const v = parseFloat(S.car.voltage); S.battery = v > 5 && v < 20 ? v : null;
-  if (S.gps.bearing != null && S.speed > 3) S.heading = COMPASS[Math.round(S.gps.bearing / 45) % 8];
+  S.state = s; S.drive = s.drive; S.prefs = s.drive.prefs;
+  const g = S.drive, live = now - (S.can.at || 0) < 10000, c = live ? S.can : {};
+  S.speed = g.speed; if (S.speed != null && S.speed < 1.5) S.speed = 0; // GPS drifts while parked
+  S.alt = g.alt; S.battery = g.volts; S.heading = g.bearing == null ? null : COMPASS[Math.round(g.bearing / 45) % 8];
   set($('.speed b'), S.speed == null ? null : Math.round(S.speed)); $('.speed span').textContent = 'mph, GPS';
   const range = live && c.range !== 0xffff ? c.range : null, avg = c.average, bat = S.battery == null ? null : S.battery.toFixed(1), alt = S.alt == null ? null : Math.round(S.alt).toLocaleString('en-US');
   set($('#range'), range); $('#ago').textContent = live ? '' : 'Truck is quiet';
@@ -190,9 +188,8 @@ function tick() {
   PLOTS.forEach(([n, , get]) => { const d = S.plots[n], x = get(); d.push(x == null ? null : x); if (d.length > 61) d.shift(); });
   if (stage.dataset.screen === 'data') livePlots();
   if (stage.dataset.screen === 'test') test(s);
+  if (D.onTick) D.onTick();
 }
 JSON.parse(Dash.state()).frames.sort((a, b) => a.at - b.at).forEach(onFrame); // oldest first, so the latest state wins
 radio(); livePlots(); show(); tick(); setInterval(tick, 1000); loadApps();
-$$('[data-dial]').forEach(d => { d.dataset.deg = 0; dial(d); });
-stage.style.visibility = 'visible';
 })();

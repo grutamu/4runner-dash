@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An empty app with AutoKit's package name, for the emulator only. Never install this on the radio. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.manstep.phonemirrorBox" android:versionCode="1">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="28"/>
+  <application android:label="Pretend CarPlay" android:hasCode="false">
+    <activity android:name="android.app.Activity" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>

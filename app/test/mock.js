@@ -1,12 +1,22 @@
 // Stands in for the Android side. CAN frames are ones the truck really sent (2026-12-29, parked); the rest is invented.
 (() => { const now = () => Date.now(), F = (what, id, data, arg2 = 0) => ({what, id, arg2, data, n: 5, at: now(), changed: now() - 9000});
 const can = [[0x21, '00 00 00 00 00 7B 01'], [0x22, '01 00 00'], [0x23, '01 00 A0 00 9B 00 A7 00 A2 00 A3 00 87'], [0x24, '00 03'], [0x25, '07 40 40 40 40 40'], [0x26, '20 00 00 00 00 00'], [0x27, '01' + ' FF'.repeat(30)]];
-const quiet = location.search.includes('quiet');
+const quiet = location.search.includes('quiet'), H = 3600000;
 window.calls = [];
 const rec = n => (...a) => { calls.push([n, ...a]); return true; };
-window.Dash = {state: () => JSON.stringify({tw: quiet ? 'unavailable' : 'connected', frames: quiet ? [] : [...can.map(([i, d]) => F(0x501, i, d)), F(0x401, 1, '', 0), F(0x401, 0, '10 F8 24 FE 09 41 70 70 20 20 20 20 20'), F(0x404, 0, 'TEST FM', 9), F(0x402, 0, 'TEST FM', 9470), F(0x402, 1, '', 9150)],
-  car: 'connected', values: quiet ? {} : {voltage: '13.7', rpm: '-1', coolant: '[-1.0, -1.0, -1.0]', avgFuel: '16.0', range: '[123, 0, 1]'}, volume: quiet ? -1 : 12, overlay: true, log: 'mock.jsonl', lines: 42}),
+window.prefs = {readout: '0', readoutCorner: 'br', battery: '1', lowVolts: '12.8', trips: '1', range: '1', rangeMiles: '40', trail: '1', path: '0', autoNight: '0', service: '1', odo: quiet ? '0' : '84310', oilEvery: '10000', oilAt: quiet ? '0' : '78000', tiresEvery: '5000', tiresAt: quiet ? '0' : '79000', favorites: '1', favoriteApps: '[]', upload: '0', uploadUrl: '', doors: '1', doorNames: '{}', stations: '1', stationList: '[]'};
+window.drive = {speed: 0.6, alt: 984.2, bearing: 225, grade: quiet ? null : 6.2, volts: 13.7, ignition: 3, reverse: 0, doorBits: 0, doors: [], day: null,
+  trip: {start: now() - H, end: now(), miles: 12.4, moving: 31, climb: 860, top: 58, mpg: '16.0'}, profile: Array.from({length: 60}, (_, i) => [(59 - i) / 12, 900 + Math.round(120 * Math.sin(i / 9) + i * 3)]), path: null, upload: 'Nothing sent yet', prefs};
+if (location.search.includes('path')) { prefs.path = '1'; drive.path = {count: 80, home: 1.3, homeBearing: 225, points: Array.from({length: 80}, (_, i) => [-1400 + i * 17 + Math.round(200 * Math.sin(i / 8)), -1500 + i * 19])}; }
+if (quiet) Object.assign(drive, {speed: null, alt: null, bearing: null, volts: null, trip: null, profile: [], ignition: -1, reverse: -1});
+window.tuner = {freq: 9470, dir: 1, dead: false};
+const tuned = f => { const h = f.toString(16).padStart(4, '0').toUpperCase(); onFrame(F(0x401, 0, `10 F8 ${h.slice(0, 2)} ${h.slice(2)} 09 20 20`)); };
+window.Dash = {state: () => JSON.stringify({tw: quiet ? 'unavailable' : 'connected', frames: quiet ? [] : [...can.map(([i, d]) => F(0x501, i, d)), F(0x401, 1, '', 0), F(0x401, 0, '10 F8 24 FE 09 41 70 70 20 20 20 20 20'), F(0x404, 0, 'TEST FM', 9)],
+  car: 'connected', values: quiet ? {} : {voltage: '13.7', rpm: '-1', coolant: '[-1.0, -1.0, -1.0]'}, volume: quiet ? -1 : 12, overlay: !quiet, log: 'mock.jsonl', lines: 42, drive}),
+  history: () => JSON.stringify(quiet ? {trips: [], volts: []} : {trips: Array.from({length: 9}, (_, i) => ({start: now() - (9 - i) * 20 * H, end: now(), miles: 4.2 + i * 7.3, moving: 12 + i * 11, climb: 140 * i, top: 60, mpg: i ? '16.' + i : ''})), volts: Array.from({length: 14}, (_, i) => ({t: now(), v: 12.7 - i * 0.05}))}),
   apps: () => JSON.stringify(Array.from({length: 24}, (_, i) => ({name: 'Sample app ' + (i + 1), id: 'a/b' + i, icon: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" rx="2" fill="gray"/></svg>')}))),
-  open: rec('open'), openPackage: rec('openPackage'), carplay: rec('carplay'), volume: rec('volume'), radio: rec('radio'), mark: rec('mark'), alertOverCarplay: rec('alert'), homeSettings: rec('home')};
-addEventListener('error', e => { document.title = 'ERR ' + e.message; });
-addEventListener('load', () => { onGps({speed: 0.3, bearing: 225, alt: 300}); }); })();
+  set: (k, v) => { calls.push(['set', k, v]); if (!(k in prefs)) return false; prefs[k] = v; return true; },
+  radio: (c, a, b) => { calls.push(['radio', c, a, b]); if (c === 'on') setTimeout(() => onFrame(F(0x301, 1, '')), 10); if (c === 'step' && !tuner.dead) { tuner.freq += a * tuner.dir * 20; if (tuner.freq > 10790) tuner.freq = 8750; if (tuner.freq < 8750) tuner.freq = 10790; setTimeout(() => tuned(tuner.freq), 20); } return true; },
+  uploadProblem: u => u.startsWith('http://192.168.') ? '' : 'Use https:// for an address outside your home network', uploadNow: rec('uploadNow'), clearPath: rec('clearPath'), allowOverlays: rec('allow'),
+  open: rec('open'), openPackage: rec('openPackage'), carplay: rec('carplay'), volume: rec('volume'), mark: rec('mark'), alertOverCarplay: rec('alert'), homeSettings: rec('home')};
+addEventListener('error', e => { document.title = 'ERR ' + e.message; }); })();

@@ -3,7 +3,7 @@
 A Tesla-style home screen for a Toyota 4Runner with a CarTrimHome T10 Android head unit. It controls
 the FM/AM radio and shows what the truck is doing. CarPlay keeps doing maps and music.
 
-**Status:** version 0.1 runs on the truck's radio as the home screen, with live range, mpg, battery, GPS speed,
+**Status:** version 0.3 is built but not installed; version 0.1 runs on the truck's radio as the home screen, with live range, mpg, battery, GPS speed,
 station, volume and an app drawer. Values the radio does not supply show as a dash, never as a sample number.
 
 ## Sketches
@@ -59,7 +59,8 @@ app/test/run.sh                   # check the page in desktop Chrome with captur
 
 It is a small Java app showing the prototype page full screen. `app/assets/live.js` connects the page to the
 truck, so a design change in `design/prototype` reaches the app on the next build. It needs a JDK and the Android
-command-line tools, but no Gradle. It has no internet permission.
+command-line tools, but no Gradle. Only the optional
+Grafana uploader may use the network, and it starts switched off.
 
 The wrench icon opens a test page with every message from the truck and radio. Changes are also saved on the
 radio in `Android/data/dev.fourrunner.dash/files/log`, without location.
@@ -80,5 +81,6 @@ It only reads information, and stops if the connection drops. Results go in `pro
 ## Docs
 
 - [Head unit research](docs/head-unit.md): what the T10 is and how an app can talk to it
+- [Optional features](docs/features.md): what each switch does and what still needs checking in the truck
 - [CAN and radio messages](docs/can-and-radio.md): what this truck really sends, and what it does not
 - [Vehicle data](docs/vehicle-data.md): OBD-II, adapters, Grafana, and what can be controlled
