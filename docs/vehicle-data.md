@@ -18,17 +18,19 @@ Some answers are standard on every car. Others are Toyota-specific, and the
 | Speed, RPM, coolant, throttle, engine load, intake air, fuel trims | Standard OBD-II | High |
 | Fault codes and check-engine status | Standard OBD-II | High |
 | Transmission temp, pan and converter | Toyota request `2182` to `7E0` | High, widely used by owners |
-| Current gear, converter lock-up | Toyota `2185` to `7E0` | Good, 2007+ |
-| Odometer | Toyota `2128` to `7E0` | Good, 2010+ |
-| Fuel in gallons | Toyota `2129` to `7C0` | Good, 2007+ |
-| Yaw, lateral and forward g, steering angle | Toyota `2147` to `7B0` | Good, 2007+ |
-| Tire pressures | Toyota `2130` or `221005` to `750` | Varies by year, needs testing |
+| Current gear, converter lock-up | Toyota `2185` to `7E0` | Good |
+| Odometer | Toyota `2128` to `7E0` | Good |
+| Fuel in gallons | Toyota `2129` to `7C0` | Good |
+| Yaw, lateral and forward g, steering angle | Toyota `2147` to `7B0` | Good |
+| Parking brake | Toyota `211F` to `7B0` | Good |
+| Tire pressures | Toyota `2115` to `750`, then `221005` | Needs testing |
 | Location, altitude, heading | Head unit GPS | High |
 
-The model year decides which of these apply. Voodoo Blue was listed only for the
-[2019 TRD Pro](https://autocolorcode.com/color-codes/toyota/4runner/), so this truck is probably a
-2019. **Confirm the year.** If so, OBDb's year filter skips tire request `2130`; try `221005` or
-`2115` first. Request data comes from OBDb under CC BY-SA 4.0. If the
+"Good" means OBDb lists the request for 2019 and does not flag it for debugging that year. Tire
+request `2130` is not listed for 2019. The tire sensors report by number, so which number is which
+wheel has to be worked out by changing one tire's pressure.
+
+Request data comes from OBDb under CC BY-SA 4.0. If the
 app ships its signal file, it needs attribution and any changes to that file shared alike.
 
 ## Getting the data: two routes
@@ -50,7 +52,8 @@ adapter ([XDA thread](https://forum.xda-developers.com/t/new-ts10-uis7862-6gb-ra
 That is a few posts, not proof. The one head-unit report for the EX did not name the radio
 ([source](https://www.powerstroke.org/threads/torque-pro-reading-speeds.1402623/)).
 
-**Do not buy one until the probe confirms the USB ports support it.**
+**Do not buy one until the probe confirms the USB ports support it.** The CarPlay dongle probably
+already uses one port. The T10 comes with two USB leads, so check that the second is free.
 
 ## Getting it to Grafana
 

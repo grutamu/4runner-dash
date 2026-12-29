@@ -7,8 +7,8 @@ the FM/AM radio and shows what the truck is doing. CarPlay keeps doing maps and 
 
 ## Sketches
 
-Every number on these screens is made up. The truck is drawn as a fifth-generation 4Runner in Voodoo
-Blue (paint code 8T6). Toyota publishes no screen color for it, so the shade is matched by eye.
+Drawn at 1280x720 for the original T10. Every number on these screens is made up. The truck is drawn as
+a 2019 4Runner TRD Pro in Voodoo Blue (paint code 8T6). Toyota publishes no screen color for it, so the shade is matched by eye.
 
 ### 1. Home
 Speed and fuel, engine health, and the radio on one screen, with CarPlay one tap away. The grey band
@@ -36,7 +36,8 @@ What the logger is recording, with a button to mark a moment worth looking at la
 Pitch and roll, elevation, and drivetrain temperatures.
 ![Trail, night](design/sketches/6-trail-night.png)
 
-Day versions are in [design/sketches](design/sketches).
+Day versions are in [design/sketches](design/sketches). Versions for the newer ultra-wide T10 are in
+[design/sketches/ultra-wide](design/sketches/ultra-wide).
 
 ## Try the prototype
 

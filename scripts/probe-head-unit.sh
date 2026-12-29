@@ -36,6 +36,7 @@ $ADB exec-out screencap -p </dev/null > "$out/screen.png" 2>/dev/null
   if grep -q '=com\.tw\.' "$out/packages.txt"; then echo "Topway (com.tw.*)"; fi
   if grep -q '=com\.syu\.' "$out/packages.txt"; then echo "FYT (com.syu.*)"; fi
   if grep -q '=com\.tw\.carinfoservice$' "$out/packages.txt"; then echo "carinfoservice: present"; else echo "carinfoservice: not found"; fi
+  echo; echo "== Likely CarPlay apps"; grep -iE 'link|autokit|manstep|carplay|zjinnova|suding|stubapp' "$out/packages.txt" | sed 's/^package://'
   echo; echo "== Motion sensors"; grep -iE 'accelerometer|gyroscope' "$out/sensors.txt" | head -n 5
 } >> "$out/summary.txt"
 
