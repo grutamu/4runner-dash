@@ -67,7 +67,36 @@ CAN bus box included with the T10, and only what that box decodes for this truck
 - **Touch targets:** on a 9.5" screen, 1280x640 is about 150 pixels per inch, so dock buttons are
   about 13 mm and the smallest text is about 3.5 mm.
 - **System bar:** the sketches use the full 1280x640, so the app has to hide the system bar.
-- **Reverse camera:** leave it to the firmware. The app must never block it.
+- **Reverse camera:** leave it to the firmware. The app must never block it. See the next section.
+
+## CarPlay covering the backup camera
+
+**Status: a fix is built in version 0.2, not yet installed or tested.**
+
+The owner saw CarPlay cover the camera when reversing straight after start-up. The restart log shows Android
+opening AutoKit when the dongle powers up, about 2 seconds after the dash:
+
+`USB_DEVICE_ATTACHED -> cn.manstep.phonemirrorBox/.Main1Activity -> .MainActivity`
+
+The camera is an ordinary screen (`com.tw.reverse/.ReverseActivity`), so whatever opens later covers it. AutoKit's
+"Automatic Start" only controls opening when a phone connects, and it is off. Opening for the dongle
+(`InsertBoxAutoStart`) is fixed to on in its code, with no setting.
+
+`DongleActivity` in the dash takes the dongle instead, with no window. The camera screen closes its picture when
+anything pauses it and reopens it on return, so expect one short blink when the dongle connects.
+
+**Installing it**, parked:
+
+1. Turn the radio on, wait until CarPlay has settled, and install with `app/build.sh <head unit IP>:5555`.
+2. Unplug and replug the dongle, or restart. If asked, choose **4Runner Dash (keep CarPlay closed)** and **Always**.
+3. Tap **Open CarPlay**. If AutoKit asks to use the dongle, allow it, but do not tick any "always open" box, which
+   would give the dongle back to AutoKit.
+
+**Testing it**, parked with a foot on the brake: restart three times, select reverse at once, and hold it for
+30 seconds. The camera must appear and stay, apart from the blink. The app log records `dongle attached` each
+time. Also check that CarPlay still connects and how long it takes.
+
+**Undoing it:** uninstall the dash, or clear its defaults in Android's app settings, then choose AutoKit.
 
 ## Controlling the radio
 

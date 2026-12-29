@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The CarPlay dongle ("Auto Box", 1314:1521 in hex), and 1314:1520, which AutoKit also lists. Decimal here. -->
+<resources>
+  <usb-device vendor-id="4884" product-id="5409"/>
+  <usb-device vendor-id="4884" product-id="5408"/>
+</resources>
