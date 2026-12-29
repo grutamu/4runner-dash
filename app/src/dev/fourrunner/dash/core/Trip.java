@@ -15,6 +15,8 @@ public class Trip {
 
     private double lat = Double.NaN, lon, smooth = Double.NaN, anchor = Double.NaN;
     private long last;
+    private double lastSpeed;
+    private int jumps;
 
     public Trip(long now) { start = end = now; }
 
@@ -27,15 +29,23 @@ public class Trip {
             long dt = t - last;
             boolean moving = speed > 0.9;
             if (dt <= 0) return 0;
-            boolean possible = d / (dt / 1000.0) < 70; // 156 mph: anything faster is a GPS jump
+            // The distance has to fit the speed being driven, or it is a GPS jump. After a long gap allow any sane speed.
+            double top = dt > MAX_GAP ? 70 * dt / 1000.0 : Math.max(speed, lastSpeed) * 1.5 * dt / 1000.0 + 40;
+            boolean possible = d <= top;
             if (possible && (moving || dt > MAX_GAP && d > 100)) {
                 added = d;
                 if (dt <= MAX_GAP) movingMs += dt;
             }
-            if (!possible && dt < MAX_GAP) return 0;
+            if (!possible && dt < MAX_GAP) {
+                // One bad fix is ignored. If the new place persists, carry on from there without counting the jump.
+                if (++jumps < 3) return 0;
+                jumps = 0; lat = la; lon = lo; last = t; end = t; lastSpeed = speed;
+                return 0;
+            }
+            jumps = 0;
             if (!moving && d < 25) { last = t; end = t; return 0; } // parked: keep the old point so drift does not add up
         }
-        lat = la; lon = lo; last = t; end = t;
+        lat = la; lon = lo; last = t; end = t; lastSpeed = speed;
         metres += added;
         if (speed < 70) maxSpeed = Math.max(maxSpeed, speed);
         if (!Double.isNaN(alt)) {

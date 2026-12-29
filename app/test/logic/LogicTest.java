@@ -25,6 +25,9 @@ public class LogicTest {
         Trip j = new Trip(0);
         j.fix(0, la, lo, 20, 0, 5); j.fix(1000, la + 1, lo, 20, 0, 5); j.fix(2000, la + 2 * step, lo, 20, 0, 5);
         ok("a GPS jump is ignored", near(j.metres, 40, 2));
+        Trip shift = new Trip(0);
+        for (int i = 0; i <= 60; i++) shift.fix(i * 1000L, la + (i < 20 ? i * step : 600 / 111195.0 - (i - 20) * step), lo, 20, 0, 5);
+        ok("a GPS shift that sticks is not counted (" + Math.round(shift.metres) + " m of about 1180)", shift.metres > 1000 && shift.metres < 1200);
         Trip u = new Trip(0);
         u.fix(0, la, lo, 25, 0, 5); u.fix(120_000, la + 3000 / 111195.0, lo, 25, 0, 5);
         ok("a tunnel is joined up", near(u.metres, 3000, 10));

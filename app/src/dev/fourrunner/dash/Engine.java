@@ -163,7 +163,7 @@ class Engine {
         double low = prefs.num("lowVolts"), miles = prefs.num("rangeMiles");
         if (prefs.on("battery") && !Double.isNaN(volts) && lowVolts.update(now, moving && volts < low, volts > low + 0.4))
             alert("Battery voltage is low", String.format(java.util.Locale.US, "%.1f V while driving. The alternator may not be charging.", volts));
-        if (prefs.on("range") && can && !Double.isNaN(range) && lowRange.update(now, range <= miles, range > miles + 20))
+        if (prefs.on("range") && can && !Double.isNaN(range) && lowRange.update(now, range > 0 && range <= miles, range > miles + 20))
             alert("About " + (int) range + " miles of fuel left", "Your low range alert is set to " + (int) miles + " miles.");
         List<String> open = openDoors();
         if (prefs.on("doors") && doorOpen.update(now, moving && !open.isEmpty(), open.isEmpty())) alert(open.get(0) + " is open", "Pull over when it is safe and close it.");

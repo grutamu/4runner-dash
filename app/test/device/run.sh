@@ -6,7 +6,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 E="${1:?emulator serial}"; OUT="${2:-build/device}"; mkdir -p "$OUT"
 case "$E" in emulator-*) ;; *) echo "Only for an emulator"; exit 1;; esac
-[ "$(adb -s "$E" shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ] || { echo "$E is not an emulator"; exit 1; }
+[ "$(adb -s "$E" shell "getprop ro.kernel.qemu; getprop ro.boot.qemu" | tr -dc 1 | cut -c1)" = 1 ] || { echo "$E is not an emulator"; exit 1; }
 a() { adb -s "$E" "$@" </dev/null; }
 sh_() { a shell "$1" | tr -d '\r'; }
 APP=dev.fourrunner.dash; DATA=/data/data/$APP; failed=0
@@ -27,7 +27,7 @@ FAKE_RADIO=1 ./build.sh 2>&1 | grep Built
 a root >/dev/null; sleep 2; a wait-for-device; sh_ "setenforce 0; wm size 1280x640; wm density 160" >/dev/null
 a uninstall $APP >/dev/null 2>&1
 a install -r build/4runner-dash-test.apk | tail -1; a install -r "$OUT/carplay.apk" | tail -1
-radio "00 7B" 03 0
+radio 7B 03 0
 sh_ "pm grant $APP android.permission.ACCESS_FINE_LOCATION; appops set $APP SYSTEM_ALERT_WINDOW allow; logcat -c; am start -W -n $APP/.MainActivity" | grep Status
 sleep 6; shot 1-home
 sh_ "am force-stop $APP"
@@ -59,11 +59,11 @@ ok "no readout while the dash is showing" "$([ "$(overlays)" = 0 ] && echo 1 || 
 sh_ "input tap 1092 494"; sleep 3
 ok "CarPlay opened" "$(has "$(sh_ 'dumpsys activity activities | grep -E "ResumedActivity"')" manstep)"
 ok "readout shows over CarPlay" "$([ "$(overlays)" -ge 1 ] && echo 1 || echo 0)"; shot 2-readout
-radio "00 7B" 03 1; sleep 1.5
+radio 7B 03 1; sleep 1.5
 ok "readout gone in reverse" "$([ "$(overlays)" = 0 ] && echo 1 || echo 0)"; shot 3-reverse
-radio "00 14" 03 1; sleep 13
+radio 14 03 1; sleep 13
 ok "low range alert waits while in reverse" "$([ "$(overlays)" = 0 ] && echo 1 || echo 0)"
-radio "00 14" 03 0; sleep 2.5
+radio 14 03 0; sleep 2.5
 ok "alert and readout return after reverse" "$([ "$(overlays)" -ge 2 ] && echo 1 || echo 0)"; shot 4-alert
 
 # Drive north at about 22 m/s for 24 s, with CarPlay in front the whole time.
