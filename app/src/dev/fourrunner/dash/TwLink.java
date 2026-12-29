@@ -43,6 +43,7 @@ class TwLink {
             send(TUNER, 255);
             send(TUNER_FLAGS, 255);
             send(PRESET, 255, 0);
+            send(SOURCE, 255);
         } catch (Throwable t) { // the class only exists on Topway firmware
             tw = null;
             status = "unavailable: " + t;
@@ -76,6 +77,15 @@ class TwLink {
     }
     boolean send(int what, int arg1, int arg2) {
         try { return tw != null && tw.write(what, arg1, arg2) >= 0; } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * Route the FM tuner to the speakers, or stop it. Tuning alone makes no sound. Topway's own service takes
+     * audio focus for the source, and sets it back to 0 when CarPlay or another app starts playing.
+     */
+    boolean fm(boolean on) {
+        if (!on) return send(SOURCE, 192, 0);
+        return send(SOURCE, 192, 1) & send(0x9e00, 1) & send(0x9e11, 192, 1);
     }
 
     static JSONObject json(Frame f) throws org.json.JSONException {

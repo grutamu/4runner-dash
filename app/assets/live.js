@@ -85,6 +85,7 @@ window.onFrame = f => {
     if (f.id === 0 && b) { const n = u16(b, 2); if (n !== S.radio.freq) { S.radio.freq = n; S.radio.name = ''; } }
     if (f.id === 1) S.radio.band = f.arg2;
   }
+  if (f.what === 0x301) { S.source = f.id & 0x8f; playing(); } // 1 is the tuner, 0 is nothing
   if (f.what === 0x404 && f.id === 0) S.radio.name = f.data.trim();
   if (f.what === 0x402 && f.id < 18) S.radio.presets[f.id] = {f: f.arg2, name: f.data.trim()};
   if (f.what === 0x401 || f.what === 0x402 || f.what === 0x404) radio();
@@ -102,10 +103,19 @@ function radio() {
   $$('.band button').forEach((b, i) => b.classList.toggle('on', on ? (i === 0) === fm : i === 0));
   [['.fm .pr button', (p) => mhz(p.f)], ['.presets button', (p) => `<b>${mhz(p.f)}</b><span>${esc(p.name || '')}</span>`]].forEach(([q, h]) => $$(q).forEach((b, i) => {
     const p = r.presets[i], ok = p && p.f > 0; b.innerHTML = ok ? h(p) : '<span class="none">–</span>'; b.classList.toggle('sel', !!ok && p.f === r.freq);
-    b.onclick = () => ok && Dash.radio('preset', i, r.band); }));
+    b.onclick = () => { if (ok) { sound(); Dash.radio('preset', i, r.band); } }; }));
 }
 $('.rds').textContent = ''; // the prototype still toggles it, so keep the element
-$$('[data-seek]').forEach(b => b.onclick = () => Dash.radio('seek', +b.dataset.seek, 0));
+// Tuning is silent until the tuner is the audio source, so every tuning button also turns the sound on.
+const sound = () => { if (S.source !== 1) Dash.radio('on', 0, 0); };
+const PLAY = '<svg class="i" viewBox="0 0 24 24"><path class="f" d="M7 4.500v15l12.500-7.500z"/></svg>';
+$$('.fm .seek button').forEach(b => { b.innerHTML = icon(b.dataset.seek > 0 ? 'next' : 'prev'); });
+$('.fm .seek button').insertAdjacentHTML('afterend', '<button class="play"></button>');
+$('.tuner .band').insertAdjacentHTML('afterend', '<button class="play"></button>');
+function playing() { const on = S.source === 1; $$('.play').forEach(b => { b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Turn radio off' : 'Play radio');
+  b.innerHTML = on ? icon('pause') : PLAY; b.onclick = () => Dash.radio(on ? 'off' : 'on', 0, 0); }); }
+playing();
+$$('[data-seek]').forEach(b => b.onclick = () => { sound(); Dash.radio('seek', +b.dataset.seek, 0); });
 $$('.band button').forEach((b, i) => b.onclick = () => Dash.radio('band', i ? 2 : 0, 0));
 $('#scale').onpointerdown = $('#scale').onpointermove = null; // direct tuning is not confirmed yet
 
@@ -181,7 +191,7 @@ function tick() {
   if (stage.dataset.screen === 'data') livePlots();
   if (stage.dataset.screen === 'test') test(s);
 }
-JSON.parse(Dash.state()).frames.forEach(onFrame);
+JSON.parse(Dash.state()).frames.sort((a, b) => a.at - b.at).forEach(onFrame); // oldest first, so the latest state wins
 radio(); livePlots(); show(); tick(); setInterval(tick, 1000); loadApps();
 $$('[data-dial]').forEach(d => { d.dataset.deg = 0; dial(d); });
 stage.style.visibility = 'visible';

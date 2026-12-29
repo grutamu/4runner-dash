@@ -13,6 +13,9 @@
 .s-apps img{width:96px;height:96px}
 .s-apps span{font-size:26px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .none{color:var(--ink3)}
+.fm .seek{grid-template-columns:1fr 1.3fr 1fr}
+.tuner .play{width:200px;height:88px;border-radius:20px;background:var(--raised);display:grid;place-items:center;margin-right:auto;margin-left:20px}
+.play.on,.fm .seek .play.on{background:var(--blue);color:#fff}
 .met b.none,.speed b.none{letter-spacing:0}
 .note{font-size:26px;color:var(--ink2)}
 .s-test>div{padding:22px 28px;overflow-y:auto}

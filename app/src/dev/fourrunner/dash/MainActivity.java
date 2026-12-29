@@ -162,7 +162,8 @@ public class MainActivity extends Activity implements LocationListener {
                 case "step": return app.tw.send(TwLink.TUNER, 2, arg > 0 ? 0 : 1);
                 case "band": return arg >= 0 && arg <= 2 && app.tw.send(TwLink.TUNER, 5, arg);
                 case "preset": return arg >= 0 && arg < 18 && app.tw.send(TwLink.PRESET, arg, arg2);
-                case "on": return app.tw.send(0x9e00, 1) && app.tw.send(0x9e11, 192, 1);
+                case "on": return app.tw.fm(true);
+                case "off": return app.tw.fm(false);
                 default: return false;
             }
         }

@@ -10,7 +10,10 @@ if (location.search.includes('check')) setTimeout(() => {
   ok('station', txt('[data-freq]') === '94.7' && txt('[data-name]') === 'TEST FM');
   press('.cp'); ok('CarPlay opens the real app', last() === '["carplay"]');
   press('.dock [aria-label="CarPlay"]'); ok('dock CarPlay', last() === '["carplay"]' && calls.length === 2);
-  press('.fm [data-seek="1"]'); ok('seek up', last() === '["radio","seek",1,0]'); press('[data-vol="-1"]'); ok('volume down', last() === '["volume",-1]');
+  press('.fm .play'); ok('play turns FM on', last() === '["radio","on",0,0]');
+  press('.fm [data-seek="1"]'); ok('seek also turns FM on', JSON.stringify(calls.slice(-2)) === '[["radio","on",0,0],["radio","seek",1,0]]');
+  onFrame({what: 0x301, id: 1, arg2: 0, data: '', n: 1, at: Date.now(), changed: Date.now()}); { const n = calls.length; press('.fm [data-seek="1"]'); ok('no repeat while playing', calls.length === n + 1); }
+  press('.tuner .play'); ok('pause turns FM off', last() === '["radio","off",0,0]'); press('[data-vol="-1"]'); ok('volume down', last() === '["volume",-1]');
   press('.fm .pr button:nth-child(2)'); ok('preset 2', last() === '["radio","preset",1,0]');
   onFrame({what: 0x401, id: 0, arg2: 0, data: '10 00 03 F2 00', n: 1, at: Date.now(), changed: Date.now()}); ok('AM station', txt('[data-freq]') === '1010' && $('.freq small').textContent === 'kHz');
   press('.dock [aria-label="All apps"]');
