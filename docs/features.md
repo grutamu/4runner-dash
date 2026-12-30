@@ -66,7 +66,7 @@ others that use classic Bluetooth should work too. **Off** until switched on. Te
 
 | Where | What it adds |
 |---|---|
-| Home | Engine speed, transmission temperature and coolant replace drive time, elevation and heading. Gear and gallons too |
+| Home | Engine speed, transmission temperature and coolant replace drive time, elevation and heading. Shifter position or gear, and gallons too |
 | Live data | Graphs of engine speed, transmission temperature and coolant |
 | Trail, Truck | Transmission temperature and coolant; outside temperature |
 | Service | The truck's odometer, if it is within 300 miles of the mileage entered or none was entered |
@@ -85,7 +85,8 @@ When the adapter is off or silent the screens go back to how they were. A readin
 
 - CarPlay and a phone on Bluetooth both stay connected. If either drops, turn the switch off.
 - Mileage, fuel and engine speed on the Test page agree with the dash gauges.
-- What `gear` says in P, R, N and D. Home shows only 1 to 5 until that is known.
+- Home says Park, Reverse, Neutral and a gear as you shift, foot on the brake. `gear` alone says 1 in Park (seen in this truck), so the
+  dash also asks where the shifter is. If the truck does not answer that, Home shows a gear only above 2 mph.
 - Settings says how long the adapter waits before sleeping, and its [light blinks](vehicle-data.md#battery-drain) 20 minutes after parking.
 
 If Android's Bluetooth is off, the dash turns it on once per drive while this switch is on. The log keeps the adapter's first

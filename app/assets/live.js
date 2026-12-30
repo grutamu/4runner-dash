@@ -178,6 +178,13 @@ function test(s) {
   $('#t-log').textContent = `Bluetooth ${s.call.bt}, call code ${s.call.status}, brightness ${s.bright}%. ${s.lines} changes saved to ${s.log}`;
 }
 
+/* The transmission says first gear in Park too, so without the shifter's position a gear only counts while moving. */
+function shifted(reverse, shifter, gear, mph) {
+  if (reverse === 1) return 'Reverse';
+  if (shifter) return ['Park', 'Reverse', 'Neutral', gear || 'Drive'][shifter - 1];
+  return mph > 2 ? gear : '';
+}
+
 /* ---------- once a second ---------- */
 function tick() {
   if (failed) return;
@@ -189,7 +196,7 @@ function tick() {
   set($('.speed b'), S.speed == null ? null : Math.round(S.speed)); $('.speed span').textContent = 'mph, GPS';
   const range = live && c.range !== 0xffff ? c.range : null, avg = c.average, bat = S.battery == null ? null : S.battery.toFixed(1), alt = S.alt == null ? null : Math.round(S.alt).toLocaleString('en-US');
   set($('#range'), range); const fuel = obd('fuel'), gear = obd('gear'); $('#ago').textContent = fuel != null ? fuel.toFixed(1) + ' gal' : live ? '' : 'Truck is quiet';
-  $('.gear span').textContent = gear >= 1 && gear <= 5 ? 'Gear ' + gear : '\u00a0'; // the space keeps the layout still. What it reports in park and reverse is not known yet
+  $('.gear span').textContent = shifted(g.reverse, obd('shifter'), gear >= 1 && gear <= 5 ? 'Gear ' + gear : '', obd('speed')) || '\u00a0'; // the space keeps the layout still
   const val = {instant: [c.instant, 'mpg'], average: [avg, 'mpg'], battery: [bat, 'V'], driving: [live ? `${Math.floor(c.minutes / 60)}:${String(c.minutes % 60).padStart(2, '0')}` : null, 'h:mm'], alt: [alt, 'ft'], heading: [S.heading, ''], range: [range, 'mi'],
     rpm: [whole(obd('rpm')), 'rpm'], trans: [whole(obd('transPan')), '°F'], coolant: [whole(obd('coolant')), '°F']};
   for (const k in val) $$(`[data-v="${k}"]`).forEach(e => set(e, ...val[k]));
