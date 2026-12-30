@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -54,7 +55,8 @@ class NowPlaying {
 
     /** Called about once a second by the page while the dash is in front. */
     JSONObject json(boolean on) throws JSONException {
-        JSONObject o = new JSONObject().put("allowed", allowed()).put("app", "").put("title", "").put("artist", "").put("playing", false);
+        JSONObject o = new JSONObject().put("allowed", allowed()).put("app", "").put("title", "").put("artist", "").put("playing", false)
+            .put("audio", app.getSystemService(AudioManager.class).isMusicActive()); // some app is making sound, not which. Needs no permission
         current = null;
         if (!on) return o;
         MediaController best = null;

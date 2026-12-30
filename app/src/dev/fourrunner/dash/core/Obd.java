@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,19 +19,21 @@ import java.util.Set;
  *
  * The Toyota requests (service 21) come from https://github.com/OBDb/Toyota-4Runner, CC BY-SA 4.0. They are the ones
  * listed there for 2019 and not marked for debugging that year, except the tires: 2130 is listed for 2018 and 2020 and
- * nobody has recorded a proper try on a 2019. None has been compared with this truck's gauges yet.
+ * nobody has recorded a proper try on a 2019; and the shifter, 2125, recorded from 2013 to 2023 but not on a 2019.
+ * None has been compared with this truck's gauges yet, except that 2185 says first gear in Park.
  */
 public class Obd {
     /** Somewhere to keep raw replies, so a wrong reading can be worked out later. */
     public interface Note { void write(String key, String value); }
 
     /** Computer to ask, request, and how often in milliseconds. 7E0 is engine and transmission, 7C0 the gauges, 750 the tires. */
-    private static final String TIRES = "2130";
+    private static final String TIRES = "2130", SHIFTER = "2125";
     private static final Object[][] ASKS = {
         {"7E0", "010C0D", 1000},    // engine speed, road speed
         {"7E0", "01110405", 1000},  // throttle, load, coolant
         {"7E0", "2185", 1000},      // gear, converter lock-up
         {"7E0", "2182", 2000},      // transmission temperatures
+        {"7E0", SHIFTER, 1000},     // where the shifter is: 2185 says first gear in Park too
         {"7E0", "010F46", 10_000},  // intake and outside air
         {"7C0", "2129", 15_000},    // fuel
         {"7E0", "0101", 30_000},    // check-engine light, number of codes
@@ -109,7 +112,7 @@ public class Obd {
             send("ATSH" + to_); send("ATCRA" + replyId(to_)); ecu = to_;
         }
         String reply = send(ask);
-        if (noted.add(ask)) note.write("raw " + ask, reply.trim());
+        if (noted.add(ask.equals(SHIFTER) ? reply.trim() : ask)) note.write("raw " + ask, reply.trim());
         int[] b = answer(reply, ask);
         if (ask.equals(TIRES)) { tireMisses = b == null ? tireMisses + 1 : 0; every[next] = tireMisses < 3 ? 60_000 : 600_000; }
         if (b != null) { answeredAt = now; decode(ask, b, to, now, Math.max(5000, every[next] * 3)); }
@@ -171,6 +174,9 @@ public class Obd {
                 return;
             case "2185":
                 if (b.length >= 2) { to.put("gear", b[0], 0, 20, until); to.put("lockup", b[1] >> 7, 0, 1, until); }
+                return;
+            case SHIFTER: // one bit each for P, R, N and D. None or several is between positions, or not what we think it is
+                if (b.length >= 4) to.put("shifter", Arrays.asList(0x80, 0x40, 0x20, 0x10).indexOf(b[3] & 0xF0) + 1, 1, 4, until);
                 return;
             case "2128":
                 if (b.length >= 3) to.put("odometer", (b[0] << 16 | b[1] << 8 | b[2]) / 1.609344, 1, 1_000_000, until);

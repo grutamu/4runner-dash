@@ -25,7 +25,7 @@ Each has a switch under **Settings** (the sliders icon in the bottom bar, then *
 | Start in CarPlay | **Off** until tested | Opens CarPlay once per start-up, when a phone connects to it. Without a phone it never opens. [How](#start-in-carplay) |
 | Quick controls | Always | The sliders icon: brightness, volume, mute, colors, screen off, Wi-Fi |
 | Day and night brightness | On | Remembers the level you set by day and by night, and switches at sunrise and sunset |
-| Now playing | On | The tuner when it is the source, otherwise the song another app or Bluetooth phone reports |
+| Now playing | On | Home shows the tuner only while it is the source, otherwise the song another app or Bluetooth phone reports. See [below](#home-shows-what-is-playing) |
 | Phone | Always | Keypad, answer and hang up for a phone on Bluetooth. Pairing and contacts still open the stock app |
 
 **Not finished:**
@@ -88,7 +88,7 @@ others that use classic Bluetooth should work too. **Off** until switched on. Te
 
 | Where | What it adds |
 |---|---|
-| Home | Engine speed, transmission temperature and coolant replace drive time, elevation and heading. Gear and gallons too |
+| Home | Engine speed, transmission temperature and coolant replace drive time, elevation and heading. Shifter position or gear, and gallons too |
 | Live data | Graphs of engine speed, transmission temperature and coolant |
 | Trail, Truck | Transmission temperature and coolant; outside temperature |
 | Service | The truck's odometer, if it is within 300 miles of the mileage entered or none was entered |
@@ -107,7 +107,8 @@ When the adapter is off or silent the screens go back to how they were. A readin
 
 - CarPlay and a phone on Bluetooth both stay connected. If either drops, turn the switch off.
 - Mileage, fuel and engine speed on the Test page agree with the dash gauges.
-- What `gear` says in P, R, N and D. Home shows only 1 to 5 until that is known.
+- Home says Park, Reverse, Neutral and a gear as you shift, foot on the brake. `gear` alone says 1 in Park (seen in this truck), so the
+  dash also asks where the shifter is. If the truck does not answer that, Home shows a gear only above 2 mph.
 - Settings says how long the adapter waits before sleeping, and its [light blinks](vehicle-data.md#battery-drain) 20 minutes after parking.
 
 If Android's Bluetooth is off, the dash turns it on once per drive while this switch is on. The log keeps the adapter's first
@@ -170,6 +171,23 @@ and checks it against its published checksum. Nothing about the truck is sent.
 **Check in the truck:** the dash comes back as the home screen after an update, and the dongle still does not open CarPlay by itself.
 
 How a change becomes a release: [the ship-change skill](../.claude/skills/ship-change/SKILL.md).
+
+## Home shows what is playing
+
+Not yet installed or tested in the truck. Before this, Home fell back to the FM panel whenever no other app reported a song.
+Now the upper right of Home shows:
+
+| When | Home shows |
+|---|---|
+| The tuner is the source | Station, seek and presets, as before |
+| Another app or a Bluetooth phone reports a song | Song, artist, previous, play and next |
+| Something is playing but no app says what | "Audio is playing", and **Allow song names** if notification access is off |
+| Nothing is playing | "Nothing playing" |
+
+To start FM, use the Radio screen. With the **Now playing** switch off, Home always shows the radio.
+
+**Check in the truck:** play music in CarPlay, go Home, and tap **Allow song names** if it is there. If Home then still says
+"Audio is playing", AutoKit does not share song names with Android, and its own interface (see version 0.4) is the next thing to try.
 
 ## Reverse
 

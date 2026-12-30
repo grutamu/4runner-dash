@@ -34,6 +34,10 @@ public class ObdTest {
         ok("real 2019: transmission 68.1 C and 75 C", near(r.get("transPan", 900), 68.125 * 1.8 + 32) && near(r.get("transConverter", 900), 167));
         r = read("7E0 2185", printed(false, "7E8056185058018")); ok("real 2019: fifth gear, locked", r.get("gear", 900) == 5 && r.get("lockup", 900) == 1);
         r = read("7E0 2185", printed(false, "7E8056185010010")); ok("real 2019: first gear, not locked", r.get("gear", 900) == 1 && r.get("lockup", 900) == 0);
+        // The shifter. Same four bits in every recording from 2013 to 2023; none from a 2019.
+        String[][] at = {{"2018 in reverse", "7E8100A61250C008040", "2"}, {"2018 in drive", "7E8100A612500008010", "4"}, {"2020 in park", "7E81009612500008080", "1"}, {"2023 in neutral", "7E81009612506008020", "3"}, {"2021 between positions", "7E81009612502008000", ""}};
+        for (String[] s : at) { double p = read("7E0 2125", printed(false, s[1], "7E82100040000000000")).get("shifter", 900); ok("real " + s[0], s[2].isEmpty() ? Double.isNaN(p) : p == Integer.parseInt(s[2])); }
+        ok("two positions at once is not believed", Double.isNaN(read("7E0 2125", "00A\r0:612500000090\r1:00000000000000").get("shifter", 900)));
         r = read("7E0 2128", printed(false, "7E805612802D64A")); ok("real 2019: odometer 185,930 km", near(r.get("odometer", 900), 185_930 / 1.609344));
         r = read("7E0 0101", printed(false, "7E80641010007ED00")); ok("real 2019: check-engine light off", r.get("light", 900) == 0);
         r = read("7C0 2129", printed(false, "7C8036129A5")); ok("real 2019: full tank reads 21.8 gal", near(r.get("fuel", 900), 21.8));
@@ -86,7 +90,7 @@ public class ObdTest {
         ok("sent nothing outside the list", Obd.allowed().containsAll(a.heard));
 
         int before = a.heard.size(); run(o, r, 3001, 62_999); int sent = a.heard.size() - before;
-        ok("under 5 messages a second (" + sent + " in a minute)", sent > 180 && sent < 290);
+        ok("under 6 messages a second (" + sent + " in a minute)", sent > 180 && sent < 350); // this truck answers most in about 0.1 s
         a.truck.remove("7E0 2182"); run(o, r, 63_000, 70_500);
         ok("a reading that stops is dropped", Double.isNaN(r.get("transPan", 70_500)) && !r.current(70_500).containsKey("transPan") && r.get("rpm", 70_500) == 800);
         a.truck.put("7E0 2182", "6182FFFFFFFF"); a.truck.put("7E0 2185", "6185FF00"); run(o, r, 77_000, 90_000); ok("nonsense values are not shown", Double.isNaN(r.get("transPan", 90_000)) && Double.isNaN(r.get("gear", 90_000)));
