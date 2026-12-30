@@ -18,26 +18,38 @@ public class Rules {
     }
 
     /**
-     * When to open CarPlay by itself. Once per start-up, and only after the radio has said "not in reverse" without a
-     * break for CLEAR_MS while the dash is in front. The camera is an ordinary screen, so if it is up the dash is not in
-     * front: that guards the camera even if a reverse message is missed. Not knowing counts as reverse.
+     * When to open CarPlay by itself: once per start-up, when AutoKit says a phone is connected to it. Without a phone it
+     * never opens, so someone using the radio or Bluetooth is left alone.
+     *
+     * The radio must also have said "not in reverse" without a break for CLEAR_MS while the dash is in front. The camera is
+     * an ordinary screen, so if it is up the dash is not in front: that guards the camera even if a reverse message is
+     * missed. Not knowing counts as reverse. Times must come from a clock that cannot jump.
      */
     public static class AutoOpen {
-        public static final long CLEAR_MS = 8_000, GIVE_UP_MS = 180_000;
-        private long armedAt = -1, clearSince = -1;
-        public void arm(long now) { armedAt = now; clearSince = -1; }
-        public void cancel() { armedAt = -1; clearSince = -1; }
-        public boolean update(long now, int reverse, boolean dashInFront) {
-            if (armedAt < 0) return false;
-            if (now - armedAt > GIVE_UP_MS || now < armedAt) { cancel(); return false; }
-            if (reverse != 0 || !dashInFront) { clearSince = -1; return false; }
-            if (clearSince < 0) clearSince = now;
-            if (now - clearSince < CLEAR_MS) return false;
+        public static final long CLEAR_MS = 8_000, NOTICE_MS = 4_000, AWAY_MS = 30_000;
+        private boolean armed, counting;
+        private long clearSince = -1, phoneSince = -1, awaySince = -1;
+        public void arm() { armed = true; counting = false; clearSince = phoneSince = awaySince = -1; }
+        public void cancel() { armed = counting = false; }
+        /** A touch only cancels a countdown that is on screen. Using the dash before a phone connects changes nothing. */
+        public void touch() { if (counting) cancel(); }
+        public boolean update(long now, int reverse, boolean dashInFront, boolean phone) {
+            clearSince = reverse == 0 && dashInFront ? since(clearSince, now) : -1;
+            phoneSince = phone ? since(phoneSince, now) : -1;
+            // The driver went to another app and stayed there, so coming back later must not throw them into CarPlay.
+            awaySince = reverse == 0 && !dashInFront ? since(awaySince, now) : -1;
+            if (awaySince >= 0 && now - awaySince >= AWAY_MS) cancel();
+            counting = armed && clearSince >= 0 && phoneSince >= 0;
+            if (!counting || remaining(now) > 0) return false;
             cancel();
             return true;
         }
+        private static long since(long was, long now) { return was < 0 ? now : was; }
+        private long remaining(long now) { return Math.max(CLEAR_MS - (now - clearSince), NOTICE_MS - (now - phoneSince)); }
+        /** Long enough out of reverse, with the dash in front, that AutoKit may be started and asked. */
+        public boolean clear(long now) { return clearSince >= 0 && now - clearSince >= CLEAR_MS; }
         /** Whole seconds until it opens, or -1 when it is not counting down. */
-        public int left(long now) { return armedAt < 0 || clearSince < 0 ? -1 : (int) Math.max(0, (CLEAR_MS - (now - clearSince) + 999) / 1000); }
+        public int left(long now) { return counting ? (int) Math.max(0, (remaining(now) + 999) / 1000) : -1; }
     }
 
     /** Android's 0-255 brightness for a percentage. Never low enough to leave the screen unreadable. */

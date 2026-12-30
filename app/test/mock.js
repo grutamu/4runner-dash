@@ -18,6 +18,7 @@ window.radioState = {muted: 0, bright: 70, canDim: true, call: {bt: 0, status: 0
 radioState.update = {ready: false, version: '', notes: '', text: 'Up to date: version 0.6.14'};
 if (location.search.includes('update')) radioState.update = {ready: true, version: '0.6.15', notes: 'Add a sample feature\nFix a sample problem', text: 'Version 0.6.15 is ready to install'};
 window.pairedDevices = [];
+radioState.carplay = 'off';
 radioState.obd = {state: 'waiting', text: '', name: '', sleep: -1, live: false, values: {}};
 if (location.search.includes('obd')) { prefs.obd = '1'; pairedDevices = [{name: 'OBDLink MX+ 12345', id: 'AA:01'}, {name: 'Sample speaker', id: 'AA:02'}];
   radioState.obd = {state: 'connected', text: '', name: 'OBDLink MX+ 12345', sleep: 10, live: true, values: {rpm: 1596, speed: 42.3, throttle: 14.1, load: 31, coolant: 189, transPan: 196.2, transConverter: 203.5, gear: 4, lockup: 1, fuel: 12.4, outside: 54, odometer: 84310.4}};
