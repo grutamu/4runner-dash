@@ -68,7 +68,7 @@ public class ObdTest {
         for (String bad : new String[]{"NO DATA", "7F2112", "CAN ERROR", "?", "", "STOPPED", "UNABLE TO CONNECT", "6185 03 80", "61828"}) ok("no reading from: " + bad, Obd.answer(bad, "2182") == null);
 
         FakeAdapter a = new FakeAdapter();
-        a.truck.put("7E0 010C0D", "410C0C800D64"); a.truck.put("7E0 01110405", "41113304660582"); a.truck.put("7E0 010F46", "410F41461E");
+        a.truck.put("7E0 010C0D", "410C0C800D64"); a.truck.put("7E0 01110405", "41113304660582"); a.truck.put("7E0 010F46", "410F41461E"); a.truck.put("7E0 0110", "411009C4");
         a.truck.put("7E0 2182", "61828000 8A00".replace(" ", "")); a.truck.put("7E0 2185", "61850380"); a.truck.put("7E0 2128", "6128020F58"); a.truck.put("7C0 2129", "61295F");
         a.truck.put("7E0 0101", "41010007ED00"); a.truck.put("7E0 03", "4300"); a.truck.put("7E0 07", "4700"); a.truck.put("7E0 0A", "4A00");
         Map<String, String> notes = new HashMap<>();
@@ -79,6 +79,7 @@ public class ObdTest {
         run(o, r, 0, 3000);
         ok("engine 800 rpm", r.get("rpm", 3000) == 800); ok("speed 100 km/h is 62.1 mph", near(r.get("speed", 3000), 62.137));
         ok("throttle 20%, load 40%", near(r.get("throttle", 3000), 20) && near(r.get("load", 3000), 40)); ok("coolant 90 C is 194 F", near(r.get("coolant", 3000), 194));
+        ok("air 25 g/s", near(r.get("air", 3000), 25));
         ok("transmission 88 C and 98 C", near(r.get("transPan", 3000), 190.4) && near(r.get("transConverter", 3000), 208.4));
         ok("third gear, locked up", r.get("gear", 3000) == 3 && r.get("lockup", 3000) == 1); ok("outside -10 C is 14 F", near(r.get("outside", 3000), 14));
         ok("fuel from the gauge computer", near(r.get("fuel", 3000), 12.55)); ok("odometer in miles", near(r.get("odometer", 3000), 135_000 / 1.609344));

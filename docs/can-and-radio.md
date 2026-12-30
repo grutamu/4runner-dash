@@ -10,8 +10,8 @@ Topway message `0x501`, about once a second each. `arg1` is the ID.
 
 | ID | Example | Meaning | Status |
 |---|---|---|---|
-| 0x21 | `00 00 00 00 00 7B 01` | Average speed x10, minutes driven, range (0x7B = 123), unit (1 = miles) | Range confirmed counting down |
-| 0x22 | `01 00 00` | Fuel use right now, x10 | Needs a drive |
+| 0x21 | `00 00 00 00 00 7B 01` | Average speed x10, minutes driven, range (0x7B = 123), unit (1 = miles) | Range confirmed counting down. Average speed and minutes stay at 0, so the dash times the drive itself |
+| 0x22 | `01 00 00` | Fuel use right now, x10 | Stays at 0, so the dash treats 0 as not supplied |
 | 0x23 | `01 00 A0 00 9B ...` | Average x10 (0xA0 = 16.0), then the last five trips | Plausible; compare with the truck's display |
 | 0x24 | `00 03` | Doors and other body switches | First byte: went to `40` for 28 seconds, probably one door; which one is not confirmed. Second byte: `03` running, fell to `00` with the key off for 8 seconds and came back, so it follows the ignition |
 | 0x25 | `07 40 40 40 40 40` | Tires | All five identical, so probably a placeholder. Not shown as pressure |

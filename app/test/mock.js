@@ -5,7 +5,7 @@ const quiet = location.search.includes('quiet'), H = 3600000;
 window.calls = [];
 const rec = n => (...a) => { calls.push([n, ...a]); return true; };
 window.prefs = {readout: '0', readoutCorner: 'br', autoCarplay: '0', nowPlaying: '1', autoDim: '1', brightDay: '', brightNight: '', touchWakes: '0', battery: '1', lowVolts: '12.8', trips: '1', range: '1', rangeMiles: '40', trail: '1', path: '0', autoNight: '0', service: '1', odo: quiet ? '0' : '84310', oilEvery: '10000', oilAt: quiet ? '0' : '78000', tiresEvery: '5000', tiresAt: quiet ? '0' : '79000', favorites: '1', favoriteApps: '[]', upload: '0', uploadUrl: '', hotTrans: '1', transMax: '240', hotCoolant: '1', coolantMax: '230', tireWatch: '1', tirePsi: '28', tireMap: '0,1,2,3', codes: '1', fillUps: '1', obd: '0', obdDevice: '', doors: '1', doorNames: '{}', stations: '1', stationList: '[]'};
-window.drive = {speed: 0.6, alt: 984.2, bearing: 225, grade: quiet ? null : 6.2, volts: 13.7, ignition: 3, reverse: 0, doorBits: 0, doors: [], day: null,
+window.drive = {speed: 0.6, alt: 984.2, bearing: 225, grade: quiet ? null : 6.2, volts: 13.7, mpgNow: null, ignition: 3, reverse: 0, doorBits: 0, doors: [], day: null,
   trip: {start: now() - H, end: now(), miles: 12.4, moving: 31, climb: 860, top: 58, mpg: '16.0'}, profile: Array.from({length: 60}, (_, i) => [(59 - i) / 12, 900 + Math.round(120 * Math.sin(i / 9) + i * 3)]), path: null, upload: 'Nothing sent yet', prefs, tires: [null, null, null, null], spare: null, hot: {trans: false, coolant: false}, tankMpg: null, codes: null};
 window.fillList = [];
 const wave = (n, f) => Array.from({length: n}, (_, i) => Math.round(f(i / n) * 10) / 10);

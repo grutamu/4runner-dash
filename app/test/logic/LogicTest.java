@@ -76,6 +76,8 @@ public class LogicTest {
             ok("upload allowed: " + s, Rules.uploadProblem(s) == null);
         for (String s : new String[]{"", "example.com", "http://example.com", "http://172.32.0.1", "http://8.8.8.8", "ftp://nas", "http://192.168.1.5.example.com"})
             ok("upload refused: " + s, Rules.uploadProblem(s) != null);
+        ok("mpg at 60 mph on 25 g/s of air is 26.6", Math.abs(Rules.mpg(60, 25) - 26.6) < 0.05); ok("standing still is 0 mpg", Rules.mpg(0, 4) == 0);
+        ok("coasting mpg stops at 99", Rules.mpg(60, 2) == 99); ok("no mpg without both readings", Double.isNaN(Rules.mpg(60, Double.NaN)) && Double.isNaN(Rules.mpg(Double.NaN, 25)) && Double.isNaN(Rules.mpg(60, 0)));
         ok("metric line", Rules.metric("volts", 13.5, 5).equals("truck_volts{truck=\"4runner\"} 13.5 5\n") && Rules.metric("volts", Double.NaN, 5).isEmpty());
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         if (failed > 0) System.exit(1);

@@ -67,6 +67,7 @@ others that use classic Bluetooth should work too. **Off** until switched on. Te
 | Where | What it adds |
 |---|---|
 | Home | Engine speed, transmission temperature and coolant replace drive time, elevation and heading. Gear and gallons too |
+| Right now | Mpg at this moment, worked out from road speed and the air going into the engine. **An estimate, and a dash without the adapter**: the CAN box only sends 0. Coasting reads up to 99, which also lifts the average on a drive's mpg graph |
 | Live data | Graphs of engine speed, transmission temperature and coolant |
 | Trail, Truck | Transmission temperature and coolant; outside temperature |
 | Service | The truck's odometer, if it is within 300 miles of the mileage entered or none was entered |
@@ -85,6 +86,7 @@ When the adapter is off or silent the screens go back to how they were. A readin
 
 - CarPlay and a phone on Bluetooth both stay connected. If either drops, turn the switch off.
 - Mileage, fuel and engine speed on the Test page agree with the dash gauges.
+- "Right now" is believable at a steady speed. If it stays a dash, the truck does not answer the airflow request (`air` on the Test page).
 - What `gear` says in P, R, N and D. Home shows only 1 to 5 until that is known.
 - Settings says how long the adapter waits before sleeping, and its [light blinks](vehicle-data.md#battery-drain) 20 minutes after parking.
 
