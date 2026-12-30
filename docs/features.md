@@ -141,6 +141,8 @@ and checks it against its published checksum. Nothing about the truck is sent.
 - It offers each version once, on Home, never while moving or in reverse. After that it waits under Settings, **Install**.
 - Android asks **"Do you want to install an update?"** every time. Android 10 gives an ordinary app no way to skip that.
 - The first time, Android also wants **Allow from this source** switched on for 4Runner Dash. Then go back and tap Install again.
+- **Restart the radio once after replacing version 0.1 or 0.2.** They had no internet permission, and Android 10 keeps blocking the app
+  until a restart (`EPERM` in the log). Turning the key off is not enough, because the radio only sleeps. Seen on the truck and on an emulator.
 - Settings, trips and permissions are kept. Android refuses an update that is not signed with the same key.
 
 **Check in the truck:** the dash comes back as the home screen after an update, and the dongle still does not open CarPlay by itself.

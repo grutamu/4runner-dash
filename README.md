@@ -3,7 +3,7 @@
 A Tesla-style home screen for a Toyota 4Runner with a CarTrimHome T10 Android head unit. It controls
 the FM/AM radio and shows what the truck is doing. CarPlay keeps doing maps and music.
 
-**Status:** version 0.6 is built but not installed; version 0.1 runs on the truck's radio as the home screen, with live range, mpg, battery, GPS speed,
+**Status:** version 0.6 runs on the truck's radio as the home screen, installed 2026-12-30; most of what is new since 0.1 is not yet checked in the truck. Version 0.1 showed live range, mpg, battery, GPS speed,
 station, volume and an app drawer. Values the radio does not supply show as a dash, never as a sample number.
 
 ## Sketches
