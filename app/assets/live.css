@@ -64,6 +64,7 @@ button.go,.set button.go:not(.sw){background:var(--blue);color:#fff}
 #modal{position:absolute;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:8}#modal[hidden]{display:none}
 .sheet{width:900px;max-height:94%;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:30px 36px;display:flex;flex-direction:column;gap:18px}
 .sheet h2{font-size:38px;font-weight:600}.sheet p{font-size:28px;color:var(--ink2)}#urlmsg,#doormsg{color:var(--amber);min-height:36px}
+.sheet .news{white-space:pre-line;color:var(--ink)}
 .sheet button{height:88px;border-radius:18px;background:var(--raised);font-size:30px;font-weight:600}.sheet button.go{background:var(--blue)}
 .sheet input{height:88px;border-radius:18px;border:2px solid var(--line);background:var(--ground);color:var(--ink);font:500 32px var(--font);padding:0 24px;user-select:text;-webkit-user-select:text}
 .kval{font-size:64px;text-align:center}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}

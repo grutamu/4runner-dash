@@ -1,0 +1,77 @@
+# Every pull request is built and tested. Every push to main that changes the app is also signed and published as a
+# release, which is where the dash looks for updates (app/src/dev/fourrunner/dash/Updater.java).
+name: Build
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - name: Android tools
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0' 'platforms;android-35' > /dev/null
+      - name: Build with a throwaway key
+        run: app/build.sh
+      - name: Rules
+        run: app/test/logic.sh
+      - name: Screens and buttons
+        run: CHROME=google-chrome app/test/run.sh
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Holds the signing key, and only main may use it.
+    environment: release
+    concurrency: {group: release}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - name: See if the app changed since the last release
+        id: since
+        run: |
+          last="$(git tag --merged HEAD --list 'v*' --sort=-v:refname | head -n 1)"
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+          if [ -n "$last" ] && git diff --quiet "$last" HEAD -- app design/prototype ':!app/test'; then
+            echo "Nothing in the app changed since $last, so there is no new release." | tee -a "$GITHUB_STEP_SUMMARY"
+          else echo "changed=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Android tools
+        if: steps.since.outputs.changed
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0' 'platforms;android-35' > /dev/null
+      - name: Build and sign
+        if: steps.since.outputs.changed
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          DASH_KEYSTORE: ${{ runner.temp }}/signing.keystore
+          # Fingerprint of the key the truck's copy is signed with. Not a secret. An app signed with any other key cannot update it.
+          EXPECTED: 05adb9bba44fbe4f0534a81d9efed1bccf9e2cabc0fc6b2460a6a39e9a339b4a
+        run: |
+          [ -n "$SIGNING_KEYSTORE" ] || { echo "::error::The SIGNING_KEYSTORE secret is missing"; exit 1; }
+          (umask 077; printf %s "$SIGNING_KEYSTORE" | base64 -d > "$DASH_KEYSTORE")
+          trap 'rm -f "$DASH_KEYSTORE"' EXIT
+          app/build.sh
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/4runner-dash.apk | grep -q "SHA-256 digest: $EXPECTED" \
+            || { echo "::error::Signed with the wrong key, so the truck would refuse it"; exit 1; }
+      - name: Publish
+        if: steps.since.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAST: ${{ steps.since.outputs.last }}
+        run: |
+          read -r code name < app/build/version
+          cd app/build
+          if [ -n "$LAST" ]; then git log --reverse --format=%s "$LAST..HEAD" -- .. ../../design/prototype ':!../test'; else git log -1 --format=%s; fi | tail -n 8 > notes.txt
+          jq -n --argjson code "$code" --arg name "$name" --arg sha256 "$(sha256sum 4runner-dash.apk | cut -d' ' -f1)" --rawfile notes notes.txt \
+            '{code: $code, name: $name, sha256: $sha256, notes: ($notes | rtrimstr("\n"))}' | tee update.json
+          gh release create "v$name" 4runner-dash.apk update.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$name" --notes-file notes.txt --latest
+          echo "Released $name" >> "$GITHUB_STEP_SUMMARY"

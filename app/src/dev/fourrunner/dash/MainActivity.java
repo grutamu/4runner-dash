@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setTextZoom(100);
-        web.getSettings().setBlockNetworkLoads(true); // only the uploader may use the network
+        web.getSettings().setBlockNetworkLoads(true); // only Uploader and Updater may use the network
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient() {
             // Only the bundled page may load, because the bridge below can open apps.
@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
             try {
                 return new JSONObject().put("tw", app.tw.status).put("frames", app.tw.all()).put("car", app.car.status)
                     .put("values", new JSONObject(app.car.snapshot())).put("volume", app.volume.level).put("muted", app.volume.muted).put("bright", app.screen.level()).put("canDim", app.screen.allowed())
-                    .put("call", app.volume.callJson()).put("playing", app.playing.json(app.engine.prefs.on("nowPlaying"))).put("overlay", Overlays.allowed(MainActivity.this)).put("drive", app.engine.json()).put("obd", app.obd.json())
+                    .put("call", app.volume.callJson()).put("playing", app.playing.json(app.engine.prefs.on("nowPlaying"))).put("overlay", Overlays.allowed(MainActivity.this)).put("drive", app.engine.json()).put("obd", app.obd.json()).put("update", app.engine.updater.json())
                     .put("log", app.log.file.getName()).put("lines", app.log.lines).toString();
             } catch (org.json.JSONException e) { return "{}"; }
         }
@@ -193,6 +193,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean set(String key, String value) { return app.engine.set(key, value); }
         @JavascriptInterface public String uploadProblem(String url) { String p = dev.fourrunner.dash.core.Rules.uploadProblem(url); return p == null ? "" : p; }
         @JavascriptInterface public void uploadNow() { app.engine.uploader.send(); }
+        @JavascriptInterface public void checkUpdate() { app.engine.updater.check(); }
+        /** Returns "" once Android has been asked to install, otherwise what to do first. */
+        @JavascriptInterface public String installUpdate() {
+            if (!app.engine.parked()) return "Park first. The dash closes for a moment while it updates.";
+            if (!getPackageManager().canRequestPackageInstalls())
+                return start(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())))
+                    ? "Allow 4Runner Dash here, go back, and tap Install again." : "This radio has no page for that permission.";
+            return app.engine.updater.install();
+        }
         @JavascriptInterface public void clearPath() { app.engine.clearPath(); }
         /** Android's own page for allowing the dash to draw over other apps. */
         @JavascriptInterface public boolean allowOverlays() {
