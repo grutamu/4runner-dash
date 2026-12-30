@@ -78,7 +78,7 @@ odo=$(sh_ "grep -o 'name=\"odo\">[0-9.]*' $DATA/shared_prefs/dash.xml" | grep -o
 sh_ "am force-stop $APP; am start -W -n $APP/.MainActivity" >/dev/null; sleep 13
 m2=$(sh_ "cat $DATA/files/open-trip.json" | python3 -c "import sys,json; print(int(json.load(sys.stdin)['m']))" 2>/dev/null || echo 0)
 ok "trip survives losing power" "$([ "$m2" -ge "$m" ] && [ "$m2" -gt 0 ] && echo 1 || echo 0)"
-sh_ "input tap 818 594"; sleep 2; shot 5-settings
+sh_ "input tap 818 594"; sleep 2; shot 5-controls
 for i in $(seq 1 45); do [ -s "$OUT/received.txt" ] && break; sleep 1; done
 r="$(cat "$OUT/received.txt")"
 ok "drive data uploaded in the right format" "$([ "$(has "$r" '/api/v1/import/prometheus')" = 1 ] && [ "$(has "$r" 'truck_speed_mph{truck="4runner"}')" = 1 ] && echo 1 || echo 0)"

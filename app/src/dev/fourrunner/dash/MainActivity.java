@@ -21,6 +21,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -34,7 +35,8 @@ import org.json.JSONObject;
 
 /** The home screen: a full-screen WebView showing the bundled page, plus the bridge it uses. */
 public class MainActivity extends Activity {
-    private static final String PAGE = "file:///android_asset/index.html", CARPLAY = "cn.manstep.phonemirrorBox";
+    private static final String PAGE = "file:///android_asset/index.html";
+    static final String CARPLAY = "cn.manstep.phonemirrorBox";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private App app;
     private WebView web;
@@ -76,14 +78,24 @@ public class MainActivity extends Activity {
         ui.post(() -> { if (web != null) web.evaluateJavascript("window." + fn + "&&" + fn + "(" + a + ")", null); });
     }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.hasCategory(Intent.CATEGORY_HOME)) js("onHome", ""); }
+    private boolean waking;
+    /** A touch while the screen is off only wakes it, so it cannot press a button nobody can see. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            app.engine.stay();
+            waking = app.screen.isOff();
+            if (waking) { app.screen.on(); app.engine.set("touchWakes", "1"); }
+        }
+        return waking || super.dispatchTouchEvent(e);
+    }
     @Override public void onBackPressed() { js("onHome", ""); }
     @Override public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
         if (has) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
-    @Override protected void onResume() { super.onResume(); web.onResume(); app.engine.overlays.carplay = false; startForegroundService(new Intent(this, DriveService.class)); }
-    @Override protected void onPause() { super.onPause(); web.onPause(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); app.engine.overlays.carplay = false; app.engine.openCarplay = this::carplay; app.screen.on(); startForegroundService(new Intent(this, DriveService.class)); }
+    @Override protected void onPause() { super.onPause(); app.engine.openCarplay = null; web.onPause(); }
     @Override protected void onDestroy() {
         app.tw.listeners.remove(frames);
         app.volume.listener = null;
@@ -93,6 +105,11 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { startForegroundService(new Intent(this, DriveService.class)); }
 
+    private boolean carplay() {
+        boolean ok = start(getPackageManager().getLaunchIntentForPackage(CARPLAY));
+        app.engine.overlays.carplay = ok;
+        return ok;
+    }
     private boolean start(Intent i) {
         if (i == null) return false;
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); return true; }
@@ -104,7 +121,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String state() {
             try {
                 return new JSONObject().put("tw", app.tw.status).put("frames", app.tw.all()).put("car", app.car.status)
-                    .put("values", new JSONObject(app.car.snapshot())).put("volume", app.volume.level).put("overlay", Overlays.allowed(MainActivity.this)).put("drive", app.engine.json())
+                    .put("values", new JSONObject(app.car.snapshot())).put("volume", app.volume.level).put("muted", app.volume.muted).put("bright", app.screen.level()).put("canDim", app.screen.allowed())
+                    .put("call", app.volume.callJson()).put("playing", app.playing.json(app.engine.prefs.on("nowPlaying"))).put("overlay", Overlays.allowed(MainActivity.this)).put("drive", app.engine.json())
                     .put("log", app.log.file.getName()).put("lines", app.log.lines).toString();
             } catch (org.json.JSONException e) { return "{}"; }
         }
@@ -134,8 +152,24 @@ public class MainActivity extends Activity {
             return start(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(id)));
         }
         @JavascriptInterface public boolean openPackage(String p) { return start(getPackageManager().getLaunchIntentForPackage(p)); }
-        @JavascriptInterface public boolean carplay() { boolean ok = openPackage(CARPLAY); app.engine.overlays.carplay = ok; return ok; }
+        @JavascriptInterface public boolean carplay() { return MainActivity.this.carplay(); }
         @JavascriptInterface public void volume(int dir) { app.volume.step(dir > 0); }
+
+        @JavascriptInterface public void mute() { app.volume.mute(); }
+        @JavascriptInterface public boolean brightness(int percent, boolean keep) { return app.engine.brightness(percent, keep); }
+        /** Android's own page for allowing the dash to change the brightness. */
+        @JavascriptInterface public boolean allowBrightness() { return start(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+        @JavascriptInterface public boolean screenOff() { return app.screen.off(); }
+        /** The radio's own brighter and dimmer commands, only to find out in the truck which method works. */
+        @JavascriptInterface public boolean radioLight(int dir) { return app.volume.call(dir > 0 ? Volume.LIGHT_UP : Volume.LIGHT_DOWN); }
+        @JavascriptInterface public boolean wifi() { return start(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
+        @JavascriptInterface public boolean androidSettings() { return start(new Intent(Settings.ACTION_SETTINGS)); }
+        @JavascriptInterface public boolean dial(String number) { return app.volume.dial(number); }
+        @JavascriptInterface public boolean answer() { return app.volume.call(Volume.ANSWER); }
+        @JavascriptInterface public boolean hangUp() { return app.volume.call(Volume.HANG_UP); }
+        @JavascriptInterface public boolean media(String cmd) { return app.playing.control(cmd); }
+        /** Android's own page for letting the dash see what other apps are playing. */
+        @JavascriptInterface public boolean allowPlaying() { return start(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
 
         /** Tuner commands, as the stock radio app sends them. */
         @JavascriptInterface public boolean radio(String cmd, int arg, int arg2) {

@@ -4,6 +4,8 @@ import dev.fourrunner.dash.core.Trip;
 public class LogicTest {
     static int failed;
     static void ok(String n, boolean v) { System.out.println((v ? "ok   " : "FAIL ") + n); if (!v) failed++; }
+    /** Runs it once a second from one second to another; true if it opened at any point. */
+    static boolean opens(Rules.AutoOpen o, int from, int to, int reverse, boolean front) { boolean hit = false; for (int s = from; s <= to; s++) hit |= o.update(s * 1000L, reverse, front); return hit; }
     static boolean near(double a, double b, double tol) { return Math.abs(a - b) <= tol; }
 
     public static void main(String[] x) {
@@ -42,6 +44,19 @@ public class LogicTest {
         Rules.Latch b = new Rules.Latch(30_000);
         b.update(0, true, false); b.update(20_000, false, false);
         ok("a brief dip does not alert", !b.update(31_000, true, false));
+
+        Rules.AutoOpen o = new Rules.AutoOpen();
+        ok("CarPlay does not open unless armed", !opens(o, 0, 60, 0, true));
+        o.arm(0); ok("CarPlay waits 8 s", !opens(o, 0, 7, 0, true) && o.left(7000) == 1 && o.update(8000, 0, true));
+        ok("CarPlay opens once", !opens(o, 9, 60, 0, true));
+        o.arm(0); ok("never while reverse is unknown", !opens(o, 0, 60, -1, true) && o.left(60_000) == -1);
+        o.arm(0); ok("never in reverse", !opens(o, 0, 60, 1, true)); ok("a full wait after reverse", !opens(o, 61, 68, 0, true) && o.update(69_000, 0, true));
+        o.arm(0); opens(o, 0, 7, 0, true); o.update(7500, 1, true); ok("a moment of reverse restarts the wait", !opens(o, 8, 15, 0, true) && o.update(16_000, 0, true));
+        o.arm(0); ok("never while the camera or another screen is in front", !opens(o, 0, 60, 0, false));
+        o.arm(0); opens(o, 0, 5, 0, true); o.cancel(); ok("a touch cancels it", !opens(o, 6, 60, 0, true));
+        o.arm(0); ok("gives up after 3 minutes", !opens(o, 0, 180, 1, true) && !opens(o, 181, 260, 0, true));
+        ok("brightness limits", Rules.brightness(0) == 13 && Rules.brightness(100) == 255 && Rules.brightness(50) == 128);
+        ok("dialable numbers", Rules.dialable("+15550100") && Rules.dialable("*67") && !Rules.dialable("") && !Rules.dialable("555;1") && !Rules.dialable(null));
 
         Rules.Grade g = new Rules.Grade();
         ok("no grade at first", Double.isNaN(g.value()));

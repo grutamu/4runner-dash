@@ -51,3 +51,15 @@ No command to tune straight to a frequency has been found, so the scale on the R
 
 `com.tw.service.xt`, bind action `com.tw.service.xt.CommandService.Bind`: 40 up, 41 down, 46 report. Register a
 callback with 1 to be told about changes.
+
+The same service has more commands. Volume (40, 41, 46) and reverse (52) match the
+[published list](https://github.com/junior071295/vw-mib3-launcher) and work on the truck; the rest follow it and are **untested**:
+
+| Number | Command | Number | Command |
+|---|---|---|---|
+| 16 | Tune to a frequency, as text. Not used yet; could replace stepping to saved stations | 42, 47 | Mute, report mute |
+| 19, 20, 21 | Dial, answer, hang up | 59, 60 | Brighter, dimmer |
+| 23, 24, 25 | Bluetooth music: play or pause, previous, next | 65, 66 | Screen off, screen on |
+| 28 | Report whether a phone is connected | | |
+
+Callbacks: 1 volume, 2 mute, 4 call (code, number, name), 5 phone connected, 6 reverse.

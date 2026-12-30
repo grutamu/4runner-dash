@@ -1,6 +1,5 @@
 package dev.fourrunner.dash;
 
-import android.content.Context;
 import android.location.Location;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -29,7 +28,7 @@ class Engine {
     private static final long NEW_TRIP_GAP = 15 * 60_000;
     private static final int MAX_TRIPS = 500, MAX_PATH = 6000;
 
-    private final Context ctx;
+    private final App ctx;
     final Prefs prefs;
     private final CarInfo car;
     final Overlays overlays;
@@ -59,7 +58,12 @@ class Engine {
     private long ticks;
     private String[] waiting; // an alert held back while in reverse
 
-    Engine(Context c, CarInfo car) {
+    private final Rules.AutoOpen autoOpen = new Rules.AutoOpen();
+    /** Set by the dash while it is the screen in front, null otherwise. */
+    Runnable openCarplay;
+    private Boolean dayShown;
+
+    Engine(App c, CarInfo car) {
         ctx = c; this.car = car;
         prefs = new Prefs(c);
         overlays = new Overlays(c);
@@ -71,8 +75,11 @@ class Engine {
         voltLog = readArray("volts.json");
         loadPath();
         resumeTrip();
+        autoOpen.arm(System.currentTimeMillis());
         ui.postDelayed(tick, 1000);
     }
+    /** The driver touched the dash, so leave them where they are. */
+    synchronized void stay() { autoOpen.cancel(); }
 
     /* ---------- inputs ---------- */
 
@@ -87,7 +94,7 @@ class Engine {
         if (f.id == 0x24 && b.length >= 2) {
             doors = b[0];
             int now = b[1] & 3; // seen on the truck: 3 running, 0 with the key off
-            if (now != 0 && ignition == 0) voltsDue = true;
+            if (now != 0 && ignition == 0) { voltsDue = true; autoOpen.arm(System.currentTimeMillis()); }
             ignition = now;
         }
     }
@@ -101,9 +108,11 @@ class Engine {
 
     synchronized void setReverse(int v) {
         reverse = v == 0 ? 0 : 1;
-        if (reverse == 1) overlays.clearForCamera(); // at once, not on the next tick
+        if (reverse == 1) { overlays.clearForCamera(); ctx.screen.on(); } // at once, not on the next tick
         else if (waiting != null) { String[] w = waiting; waiting = null; alert(w[0], w[1]); }
     }
+
+    synchronized boolean notInReverse() { return reverse == 0; }
 
     synchronized void fix(Location l) {
         long now = System.currentTimeMillis();
@@ -169,6 +178,13 @@ class Engine {
         if (prefs.on("doors") && doorOpen.update(now, moving && !open.isEmpty(), open.isEmpty())) alert(open.get(0) + " is open", "Pull over when it is safe and close it.");
         if (!serviceChecked && now - began > 60_000) { serviceChecked = true; checkService(); }
 
+        if (autoOpen.update(now, reverse, openCarplay != null) && prefs.on("autoCarplay")) openCarplay.run();
+        ctx.screen.tick(now, prefs.on("touchWakes"));
+        if (!Double.isNaN(lat)) {
+            Boolean day = Rules.daylight(now, lat, lon);
+            if (!day.equals(dayShown)) { dayShown = day; if (prefs.on("autoDim")) ctx.screen.restore(prefs.get(day ? "brightDay" : "brightNight")); }
+        }
+
         overlays.readout(prefs.on("readout") && reverse == 0, prefs.get("readoutCorner"), new String[][]{
             {Double.isNaN(speed) ? "–" : String.valueOf(Math.round(speed < 0.7 ? 0 : speed * MPH)), "mph"},
             {Double.isNaN(volts) ? "–" : String.format(java.util.Locale.US, "%.1f", volts), "V"},
@@ -189,6 +205,7 @@ class Engine {
 
     void alert(String title, String text) {
         if (reverse == 1) { waiting = new String[]{title, text}; return; }
+        ctx.screen.on();
         overlays.alert(title, text);
     }
 
@@ -282,6 +299,13 @@ class Engine {
         return o.put("home", Trip.distance(lat, lon, s[0], s[1]) / MILE).put("homeBearing", Trip.bearing(lat, lon, s[0], s[1]));
     }
 
+    /** Set the brightness now. When the slider is let go it becomes the level for this time of day. */
+    synchronized boolean brightness(int percent, boolean keep) {
+        if (!ctx.screen.set(percent)) return false;
+        if (keep && dayShown != null) prefs.set(dayShown ? "brightDay" : "brightNight", String.valueOf(percent));
+        return true;
+    }
+
     /* ---------- for the page ---------- */
 
     synchronized JSONObject json() throws JSONException {
@@ -292,6 +316,7 @@ class Engine {
             .put("volts", num(volts)).put("ignition", ignition).put("reverse", reverse).put("doorBits", doors).put("doors", open)
             .put("day", Double.isNaN(lat) ? JSONObject.NULL : (Object) Rules.daylight(System.currentTimeMillis(), lat, lon))
             .put("trip", trip == null ? JSONObject.NULL : summary(trip)).put("profile", prof).put("path", prefs.on("path") ? pathJson() : JSONObject.NULL)
+            .put("autoIn", prefs.on("autoCarplay") && autoOpen.left(System.currentTimeMillis()) >= 0 ? (Object) autoOpen.left(System.currentTimeMillis()) : JSONObject.NULL)
             .put("upload", uploader.status()).put("prefs", prefs.json());
     }
     synchronized String history() {

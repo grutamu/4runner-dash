@@ -17,16 +17,20 @@ let toastTimer; function toast(m) { const t = $('#toast'); t.textContent = m; t.
 /* ---------- new screens and the side menu ---------- */
 const SET = '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>';
 const MENU = [['truck', 'Tires', icon('tire')], ['data', 'Live data', icon('wave')], ['trips', 'Trips', icon('trip')], ['service', 'Service', icon('wr')], ['settings', 'Settings', SET], ['test', 'Test', icon('find')]];
-SCREENS.push('trips', 'service', 'settings');
+SCREENS.push('trips', 'service', 'settings', 'phone');
 $('.dock').insertAdjacentHTML('beforebegin', `
   <section class="screen s-trips" aria-label="Trips"><nav class="menu"></nav><div class="pane"><div class="cards" id="now"></div><div id="triplist"></div></div></section>
   <section class="screen s-service" aria-label="Service"><nav class="menu"></nav><div class="pane" id="svc"></div></section>
   <section class="screen s-settings" aria-label="Settings"><nav class="menu"></nav><div class="pane" id="sets"></div></section>
+  <section class="screen s-phone" aria-label="Phone"><div class="call"><p id="p-bt"></p><h2 id="p-who"></h2><p id="p-num"></p>
+    <div class="row2"><button id="p-answer">${icon('phone')}Answer</button><button id="p-hang">${icon('phone')}Hang up</button></div><button id="p-app">Pair a phone or see contacts</button></div>
+    <div class="dialer"><div class="kval" id="p-dial"></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '*', 0, '#'].map(k => `<button data-dial="${k}">${k}</button>`).join('')}</div>
+    <div class="row2"><button id="p-del">Delete</button><button id="p-call" class="go">Call</button></div></div></section>
   <div id="toast" role="status"></div><div id="modal" hidden></div>`);
 $$('.menu').forEach(m => { const here = m.closest('.screen').className.match(/s-(\w+)/)[1];
   m.innerHTML = MENU.map(([k, n, i]) => `<button data-nav="${k}" class="${k === here ? 'on' : ''}">${i}${n}</button>`).join(''); });
 $$('[data-nav]').forEach(b => b.onclick = () => nav(b.dataset.nav));
-const gear = $('.dock [aria-label="Test"]'); gear.setAttribute('aria-label', 'Settings'); gear.innerHTML = SET; gear.dataset.go = 'settings'; gear.onclick = () => nav('settings');
+const gear = $('.dock [aria-label="Test"]'); gear.setAttribute('aria-label', 'Quick controls'); gear.innerHTML = SET; delete gear.dataset.go; gear.classList.remove('on'); gear.onclick = () => controls();
 addEventListener('hashchange', () => { const s = stage.dataset.screen; $('.dock [data-go="truck"]').classList.toggle('on', ['truck', 'data', 'trips', 'service'].includes(s)); draw(); });
 function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet">${html}</div>`; m.hidden = false; m.onclick = e => { if (e.target === m) close(); }; return m; }
 function close() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
@@ -39,6 +43,9 @@ function keypad(title, start, done) { let v = start ? String(Math.round(start)) 
 const CORNERS = {br: 'Bottom right', bl: 'Bottom left', tr: 'Top right', tl: 'Top left'};
 const step = (k, unit, by, lo, hi, dp = 0) => `<span class="step"><button data-step="${k},${-by},${lo},${hi},${dp}" aria-label="Less">−</button><b>${num(k).toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})} ${unit}</b><button data-step="${k},${by},${lo},${hi},${dp}" aria-label="More">+</button></span>`;
 const ROWS = [
+  ['autoCarplay', 'Start in CarPlay', 'Opens 8 seconds after start-up, never in reverse. Touch the screen to stay here'],
+  ['nowPlaying', 'Now playing', 'Shows the song from other apps on the home screen', () => S.state && S.state.playing.allowed ? '' : '<button data-act="allowPlaying">Allow</button>'],
+  ['autoDim', 'Day and night brightness', 'Remembers one level for day and one for night', () => S.state && S.state.canDim ? '' : '<button data-act="allowBrightness">Allow</button>'],
   ['readout', 'Readout over CarPlay', 'Speed, battery and elevation. Hides in reverse', () => `<button data-act="corner">${CORNERS[P().readoutCorner]}</button>`],
   ['battery', 'Battery watch', 'Warns if voltage is low while driving', () => step('lowVolts', 'V', 0.1, 12, 13.4, 1)],
   ['trips', 'Trip log', 'Distance, time, mpg and climb for every drive'],
@@ -63,6 +70,8 @@ const ACT = {
   corner() { const c = Object.keys(CORNERS); put('readoutCorner', c[(c.indexOf(P().readoutCorner) + 1) % 4]); settings(); },
   clear() { const m = modal('<h2>Clear the saved path?</h2><p>This removes every point from the radio. It cannot be undone.</p><div class="row2"><button data-no>Keep it</button><button data-yes class="go">Clear path</button></div>');
     $('[data-no]', m).onclick = close; $('[data-yes]', m).onclick = () => { Dash.clearPath(); close(); toast('Path cleared. A new one starts here.'); }; },
+  allowPlaying() { Dash.allowPlaying() || toast('This radio has no page for that permission.'); },
+  allowBrightness() { Dash.allowBrightness() || toast('This radio has no page for that permission.'); },
   allow() { Dash.allowOverlays() || toast('This radio has no page for that permission.'); },
   doors, address,
 };
@@ -179,14 +188,73 @@ D.presets = () => { if (!on('stations')) return false; const st = list('stationL
     press(b, () => s ? tuneTo(s.f) : toast('Hold to save the station you are on.'), () => { const f = S.radio.freq; if (!f) { toast('The tuner has not reported a station.'); return; } const x = list('stationList'); while (x.length < 6) x.push(null); x[i] = {f, name: S.radio.name || ''}; put('stationList', x); toast(`Saved ${label(f)}`); D.radio(); }); }));
   return true; };
 
+/* ---------- quick controls ---------- */
+let dragging = false;
+function controls() {
+  const m = modal(`<div class="qc"><section><span>Brightness</span><div class="ql">${icon('sun')}<input type="range" id="q-bright" min="5" max="100" aria-label="Brightness"><b id="q-pct"></b></div><button id="q-allow">Allow brightness control</button></section>
+    <section><span>Volume</span><div class="q4"><button data-qv="-1" aria-label="Volume down">${icon('voldn')}</button><b id="q-vol"></b><button data-qv="1" aria-label="Volume up">${icon('volup')}</button><button id="q-mute">Mute</button></div></section>
+    <section><span>Colors</span><div class="q3"><button data-look="day">${icon('sun')}Day</button><button data-look="night">${icon('moon')}Night</button><button data-look="auto">Automatic</button></div></section>
+    <div class="q4 end"><button id="q-off">${icon('off')}Screen off</button><button id="q-wifi">Wi-Fi</button><button id="q-android">Android</button><button id="q-all">All settings</button></div></div>`);
+  m.firstElementChild.classList.add('wide');
+  const b = $('#q-bright');
+  b.oninput = () => { dragging = true; $('#q-pct').textContent = b.value + '%'; Dash.brightness(+b.value, false); };
+  b.onchange = () => { dragging = false; Dash.brightness(+b.value, true) || toast('The radio did not accept that.'); };
+  $('#q-allow').onclick = () => ACT.allowBrightness();
+  $$('[data-qv]', m).forEach(e => e.onclick = () => Dash.volume(+e.dataset.qv)); $('#q-mute').onclick = () => Dash.mute();
+  $$('[data-look]', m).forEach(e => e.onclick = () => { const l = e.dataset.look; put('autoNight', l === 'auto' ? 1 : 0); if (l !== 'auto') plain(stage.dataset.screen, l); else D.onTick(); setTimeout(quick, 0); });
+  $('#q-off').onclick = () => { close(); Dash.screenOff() || toast(S.drive.reverse === 0 ? 'The radio did not accept that.' : 'Not while the radio may be in reverse.'); };
+  $('#q-wifi').onclick = () => { close(); Dash.wifi(); }; $('#q-android').onclick = () => { close(); Dash.androidSettings(); }; $('#q-all').onclick = () => { close(); nav('settings'); };
+  quick();
+}
+function quick() {
+  const b = $('#q-bright'); if (!b) { dragging = false; return; }
+  const s = S.state, look = on('autoNight') ? 'auto' : root.dataset.theme === 'day' ? 'day' : 'night';
+  b.closest('.ql').hidden = !s.canDim; $('#q-allow').hidden = s.canDim;
+  if (!dragging && s.bright >= 0) { b.value = s.bright; $('#q-pct').textContent = s.bright + '%'; }
+  $('#q-vol').textContent = s.volume < 0 ? '–' : s.volume; $('#q-mute').classList.toggle('go', s.muted === 1);
+  $$('[data-look]').forEach(e => e.classList.toggle('go', e.dataset.look === look));
+}
+
+/* ---------- now playing: the tuner when it is the source, otherwise whatever another app reports ---------- */
+$('.fm .nm').insertAdjacentHTML('afterend', '<div class="song"><b></b><span></span></div><div class="seek song-keys"><button data-media="prev" aria-label="Previous">' + icon('prev') + '</button><button data-media="play" class="play2"></button><button data-media="next" aria-label="Next">' + icon('next') + '</button></div>');
+$$('[data-media]').forEach(b => b.onclick = () => Dash.media(b.dataset.media) || toast('That app did not answer.'));
+function song() {
+  const p = S.state.playing, show = on('nowPlaying') && S.source !== 1 && (p.playing || !!p.title), box = $('.fm');
+  if (box.classList.contains('other') && !show) { box.classList.remove('other'); D.radio(); }
+  if (!show) return;
+  box.classList.add('other'); $('.fm .hd span').textContent = p.app;
+  $('.song b').textContent = p.title || 'Playing'; $('.song span').textContent = p.artist || (p.title ? '' : 'This app does not share the song');
+  const k = $('.play2'), was = String(p.playing); if (k.dataset.on !== was) { k.dataset.on = was; k.innerHTML = p.playing ? icon('pause') : D.PLAY; k.setAttribute('aria-label', p.playing ? 'Pause' : 'Play'); }
+}
+
+/* ---------- phone, for one connected over Bluetooth. CarPlay handles its own calls ---------- */
+let digits = '';
+const phoneButton = $('.dock [aria-label="Phone"]'); phoneButton.dataset.go = 'phone'; phoneButton.onclick = () => nav('phone');
+$$('[data-dial]').forEach(b => b.onclick = () => { if (digits.length < 20) digits += b.dataset.dial; phone(); });
+$('#p-del').onclick = () => { digits = digits.slice(0, -1); phone(); };
+const asked = (ok, m) => toast(ok ? m : 'The radio did not accept that.');
+$('#p-call').onclick = () => { if (!digits) return toast('Enter a number first.'); if (S.state.call.bt !== 1) return toast('Connect a phone over Bluetooth first.'); asked(Dash.dial(digits), 'Calling…'); };
+$('#p-answer').onclick = () => asked(Dash.answer(), 'Answering…'); $('#p-hang').onclick = () => asked(Dash.hangUp(), 'Hanging up…');
+$('#p-app').onclick = () => Dash.openPackage('com.tw.bt') || toast('The Bluetooth app is not installed.');
+function phone() {
+  const c = S.state.call, who = c.name || c.number;
+  $('#p-bt').textContent = c.bt === 1 ? 'Phone connected over Bluetooth' : c.bt === 0 ? 'No phone on Bluetooth' : 'The radio has not said if a phone is connected';
+  $('#p-who').textContent = c.status > 0 && who ? who : 'No call'; $('#p-num').textContent = c.status > 0 && c.name ? c.number : '';
+  $('#p-dial').textContent = digits || '–';
+}
+
 /* ---------- once a second ---------- */
 function apply() { D.radio(); favs(); }
 $('#night').onclick = () => { if (on('autoNight')) { put('autoNight', 0); toast('Automatic day and night is now off.'); } plain(stage.dataset.screen, root.dataset.theme === 'day' ? 'night' : 'day'); };
-function draw() { const s = stage.dataset.screen; if (s === 'trail') trail(); if (s === 'trips') trips(); if (s === 'service') service(); if (s === 'settings') settings(); }
+function draw() { const s = stage.dataset.screen; if (s === 'trail') trail(); if (s === 'trips') trips(); if (s === 'service') service(); if (s === 'settings') settings(); if (s === 'phone') phone(); }
+let counting = false;
 D.onTick = () => {
   const d = S.drive, s = stage.dataset.screen;
   if (on('autoNight') && d.day !== null && (root.dataset.theme === 'day') !== d.day) plain(s, d.day ? 'day' : 'night');
   if (s === 'trail') trail();
+  if (s === 'phone') phone();
+  song(); quick();
+  if (d.autoIn != null) { counting = true; toast(`Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }
   if (learning) learn();
   const named = Object.values(list('doorNames')).some(n => n !== 'Ignore');
   $('#s-doors').textContent = !on('doors') ? 'Off' : !named ? 'Not set up' : d.doors.length ? d.doors.map(x => x.replace(' door', '')).join(', ') + ' open' : 'All closed';

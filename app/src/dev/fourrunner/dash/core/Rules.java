@@ -17,6 +17,35 @@ public class Rules {
         }
     }
 
+    /**
+     * When to open CarPlay by itself. Once per start-up, and only after the radio has said "not in reverse" without a
+     * break for CLEAR_MS while the dash is in front. The camera is an ordinary screen, so if it is up the dash is not in
+     * front: that guards the camera even if a reverse message is missed. Not knowing counts as reverse.
+     */
+    public static class AutoOpen {
+        public static final long CLEAR_MS = 8_000, GIVE_UP_MS = 180_000;
+        private long armedAt = -1, clearSince = -1;
+        public void arm(long now) { armedAt = now; clearSince = -1; }
+        public void cancel() { armedAt = -1; clearSince = -1; }
+        public boolean update(long now, int reverse, boolean dashInFront) {
+            if (armedAt < 0) return false;
+            if (now - armedAt > GIVE_UP_MS || now < armedAt) { cancel(); return false; }
+            if (reverse != 0 || !dashInFront) { clearSince = -1; return false; }
+            if (clearSince < 0) clearSince = now;
+            if (now - clearSince < CLEAR_MS) return false;
+            cancel();
+            return true;
+        }
+        /** Whole seconds until it opens, or -1 when it is not counting down. */
+        public int left(long now) { return armedAt < 0 || clearSince < 0 ? -1 : (int) Math.max(0, (CLEAR_MS - (now - clearSince) + 999) / 1000); }
+    }
+
+    /** Android's 0-255 brightness for a percentage. Never low enough to leave the screen unreadable. */
+    public static int brightness(int percent) { return Math.max(13, Math.min(255, (int) Math.round(percent * 255 / 100.0))); }
+
+    /** What may be dialled: digits, * and #, with an optional leading +. */
+    public static boolean dialable(String n) { return n != null && n.matches("\\+?[0-9*#]{1,20}"); }
+
     /** Percent grade over the last stretch of road, from smoothed GPS altitude. NaN until there is enough road. */
     public static class Grade {
         private static final int N = 64;

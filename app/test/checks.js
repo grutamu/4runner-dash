@@ -28,8 +28,29 @@ if (location.search.includes('check')) (async () => {
   await hold('[data-app="4"]'); await hold('[data-app="5"]'); await hold('[data-app="6"]'); ok('three pins at most', JSON.parse(prefs.favoriteApps).length === 3);
   click('[data-fav="1"]'); ok('pinned app opens', last() === '["open","a/b4"]');
 
-  click('.dock [aria-label="Settings"]'); await wait(80); ok('settings opens with 12 switches', screen() === 'settings' && document.querySelectorAll('[data-sw]').length === 12);
-  for (const k of ['readout', 'battery', 'trips', 'range', 'trail', 'path', 'autoNight', 'service', 'favorites', 'stations', 'doors', 'upload']) { const was = prefs[k]; click(`[data-sw="${k}"]`); const a = prefs[k]; if (k === 'upload') { ok('upload asks for an address', !$('#modal').hidden); click('#modal [data-no]'); } click(`[data-sw="${k}"]`); if (!$('#modal').hidden) click('#modal [data-no]'); ok(`switch ${k}`, a !== was && prefs[k] === was); }
+  { const b = $('.fm .nm'), other = () => $('.fm').classList.contains('other'), src = id => onFrame({what: 0x301, id, arg2: 0, data: '', n: 1, at: Date.now(), changed: Date.now()});
+    src(0); radioState.playing = {allowed: true, app: 'CarPlay', title: '<b>Song</b>', artist: 'Someone', playing: true}; await wait(1100);
+    ok('home shows the song from CarPlay', other() && txt('.song b') === '<b>Song</b>' && txt('.song span') === 'Someone' && txt('.fm .hd span') === 'CarPlay' && getComputedStyle(b).display === 'none');
+    click('[data-media="next"]'); ok('next goes to that app', last() === '["media","next"]');
+    src(1); await wait(1100); ok('the radio takes over when it plays', !other() && txt('.fm .hd span') === 'FM radio' && getComputedStyle(b).display !== 'none' && getComputedStyle($('.song')).display === 'none');
+    src(0); radioState.playing = {allowed: true, app: 'CarPlay', title: '', artist: '', playing: true}; await wait(1100); ok('says so when the song is not shared', /does not share/.test(txt('.song span')));
+    radioState.playing.playing = false; await wait(1100); ok('back to the radio when nothing plays', !other()); }
+
+  click('.dock [aria-label="Quick controls"]'); ok('quick controls open', !!$('#q-bright') && $('#q-bright').value === '70' && txt('#q-vol') === '12');
+  $('#q-bright').value = 40; $('#q-bright').oninput(); ok('dragging changes brightness', last() === '["brightness",40,false]'); await wait(1100); ok('slider stays put while dragging', $('#q-bright').value === '40'); $('#q-bright').onchange(); ok('letting go keeps it', last() === '["brightness",40,true]');
+  click('#q-mute'); ok('mute', last() === '["mute"]'); click('[data-qv="1"]'); ok('volume from the panel', last() === '["volume",1]');
+  click('[data-look="day"]'); await wait(80); ok('day colors', document.documentElement.dataset.theme === 'day' && prefs.autoNight === '0'); click('[data-look="night"]'); await wait(80); ok('night colors', document.documentElement.dataset.theme === 'night' && $('[data-look="night"]').classList.contains('go'));
+  radioState.canDim = false; await wait(1100); ok('asks for permission instead of a dead slider', $('.ql').hidden && !$('#q-allow').hidden); radioState.canDim = true;
+  click('#q-off'); ok('screen off closes the panel', last() === '["screenOff"]' && $('#modal').hidden);
+
+  click('.dock [aria-label="Phone"]'); await wait(80); ok('phone screen', screen() === 'phone' && txt('#p-who') === 'No call');
+  click('#p-call'); ok('does not call an empty number', last() !== '["dial",""]'); for (const k of '5550100') click(`[data-dial="${k}"]`); click('#p-call'); ok('does not call without a phone', !calls.some(c => c[0] === 'dial'));
+  radioState.call.bt = 1; await wait(1100); click('#p-del'); click('#p-call'); ok('calls the number shown', last() === '["dial","555010"]');
+  radioState.call = {bt: 1, status: 1, number: '5550100', name: 'Sample Caller'}; await wait(1100); ok('shows who is calling', txt('#p-who') === 'Sample Caller' && txt('#p-num') === '5550100'); click('#p-answer'); ok('answer', last() === '["answer"]'); click('#p-hang'); ok('hang up', last() === '["hangUp"]');
+  drive.autoIn = 5; await wait(1100); ok('counts down to CarPlay', txt('#toast').includes('CarPlay in 5') && $('#toast').classList.contains('show')); drive.autoIn = null; await wait(1100); ok('countdown clears', !$('#toast').classList.contains('show'));
+
+  click('.dock [aria-label="Quick controls"]'); click('#q-all'); await wait(80); ok('settings opens with 15 switches', screen() === 'settings' && document.querySelectorAll('[data-sw]').length === 15);
+  for (const k of ['autoCarplay', 'nowPlaying', 'autoDim', 'readout', 'battery', 'trips', 'range', 'trail', 'path', 'autoNight', 'service', 'favorites', 'stations', 'doors', 'upload']) { const was = prefs[k]; click(`[data-sw="${k}"]`); const a = prefs[k]; if (k === 'upload') { ok('upload asks for an address', !$('#modal').hidden); click('#modal [data-no]'); } click(`[data-sw="${k}"]`); if (!$('#modal').hidden) click('#modal [data-no]'); ok(`switch ${k}`, a !== was && prefs[k] === was); }
   click('[data-sw="favorites"]'); ok('favorites off hides them', !$('[data-fav]')); click('[data-sw="favorites"]');
   click('[data-step^="rangeMiles,10"]'); ok('range step', prefs.rangeMiles === '50'); for (let i = 0; i < 20; i++) click('[data-step^="lowVolts,0.1"]'); ok('voltage stops at its limit', prefs.lowVolts === '13.4');
   click('[data-sw="upload"]'); $('#url').value = 'http://example.com'; click('#modal [data-yes]'); ok('refuses an unencrypted outside address', prefs.uploadUrl === '' && !$('#modal').hidden);

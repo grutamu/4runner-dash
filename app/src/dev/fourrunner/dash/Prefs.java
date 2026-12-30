@@ -13,6 +13,10 @@ class Prefs {
         String[][] d = {
             // Drawn over CarPlay. Starts off until it has been checked against the backup camera in the truck.
             {"readout", "0"}, {"readoutCorner", "br"},
+            // Opens another app by itself, so it also starts off until checked against the backup camera.
+            {"autoCarplay", "0"},
+            {"nowPlaying", "1"},
+            {"autoDim", "1"}, {"brightDay", ""}, {"brightNight", ""}, {"touchWakes", "0"},
             {"battery", "1"}, {"lowVolts", "12.8"},
             {"trips", "1"},
             {"range", "1"}, {"rangeMiles", "40"},

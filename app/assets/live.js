@@ -35,7 +35,7 @@ $('.dock').insertAdjacentHTML('beforebegin', `
       <button class="go" id="t-alert">Test alert over CarPlay</button><button id="t-mark">Mark this moment</button>
       <button id="t-on">Turn on the FM tuner</button>
       <div class="row2"><button data-r="seek,-1">Seek down</button><button data-r="seek,1">Seek up</button><button data-r="step,-1">Step down</button><button data-r="step,1">Step up</button></div>
-      <button id="t-home">Home screen setting</button><p class="note" id="t-msg"></p><p class="note" id="t-log"></p></div>
+      <div class="row2"><button data-light="-1">Radio dimmer</button><button data-light="1">Radio brighter</button></div><button id="t-home">Home screen setting</button><p class="note" id="t-msg"></p><p class="note" id="t-log"></p></div>
   </section>`);
 const plain = go;
 const nav = s => { plain(s, root.dataset.theme); if (s === 'apps') loadApps(); };
@@ -101,7 +101,7 @@ function radio() {
   $('#scale').style.visibility = fm ? '' : 'hidden';
   $$('[data-freq]').forEach(e => { e.textContent = on ? mhz(r.freq) : '–'; e.nextElementSibling.textContent = !on ? '' : fm ? 'MHz' : 'kHz'; });
   $$('[data-name]').forEach(e => e.textContent = r.name || (on ? 'No station name' : 'Tuner has not reported'));
-  $('.fm .hd span').textContent = on && !fm ? 'AM radio' : 'FM radio';
+  if (!$('.fm').classList.contains('other')) $('.fm .hd span').textContent = on && !fm ? 'AM radio' : 'FM radio';
   $$('.band button').forEach((b, i) => b.classList.toggle('on', on ? (i === 0) === fm : i === 0));
   if (D.presets && D.presets()) return; // the dash's own saved stations
   [['.fm .pr button', (p) => mhz(p.f)], ['.presets button', (p) => `<b>${mhz(p.f)}</b><span>${esc(p.name || '')}</span>`]].forEach(([q, h]) => $$(q).forEach((b, i) => {
@@ -118,7 +118,7 @@ $('.fm .seek button').insertAdjacentHTML('afterend', '<button class="play"></but
 $('.tuner .band').insertAdjacentHTML('afterend', '<button class="play"></button>');
 function playing() { const on = S.source === 1; $$('.play').forEach(b => { b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Turn radio off' : 'Play radio');
   b.innerHTML = on ? icon('pause') : PLAY; b.onclick = () => Dash.radio(on ? 'off' : 'on', 0, 0); }); }
-playing();
+playing(); D.PLAY = PLAY;
 $$('[data-seek]').forEach(b => b.onclick = () => { sound(); Dash.radio('seek', +b.dataset.seek, 0); });
 $$('.band button').forEach((b, i) => b.onclick = () => Dash.radio('band', i ? 2 : 0, 0));
 $('#scale').onpointerdown = $('#scale').onpointermove = null; // direct tuning is not confirmed yet
@@ -154,6 +154,7 @@ function livePlots() {
 $('#t-alert').onclick = () => say(Dash.alertOverCarplay() ? 'Opening CarPlay. The alert appears in 10 seconds.' : 'Allow "display over other apps", then come back and try again.');
 $('#t-mark').onclick = () => { Dash.mark(); say('Marked at ' + new Date().toLocaleTimeString()); };
 $('#t-on').onclick = () => say(Dash.radio('on', 0, 0) ? 'Asked the radio to switch to FM.' : 'The radio link is not open.');
+$$('[data-light]').forEach(b => b.onclick = () => say(Dash.radioLight(+b.dataset.light) ? 'Sent. Did the screen change?' : 'The radio did not accept that.'));
 $('#t-home').onclick = () => Dash.homeSettings() || say('This radio has no such setting. Press its Home button and pick 4Runner Dash.');
 $$('[data-r]').forEach(b => b.onclick = () => { const [c, a] = b.dataset.r.split(','); say(Dash.radio(c, +a, 0) ? 'Sent.' : 'The radio link is not open.'); });
 const known = v => v != null && !/^(-1(\.0)?|\[(-1(\.0)?(, )?)+\]|null|error)$/.test(v);
@@ -164,7 +165,7 @@ function test(s) {
     const n = f.what === 0x501 ? NAMES_[f.id] || 'Unknown' : (WHAT[f.what] || 'Message ' + f.what.toString(16)) + ' ' + f.id;
     return `<div class="fr${now - f.changed < 4000 ? ' hot' : ''}"><div><span>${n}</span><span>${f.what === 0x501 ? '0x' + f.id.toString(16) : f.arg2}</span></div>${f.data ? `<code>${esc(f.data)}</code>` : ''}</div>`; }).join('');
   $('#vals').innerHTML = Object.entries(S.car).sort((a, b) => known(b[1]) - known(a[1])).map(([k, v]) => `<div class="kv"><span>${k}</span><b class="${known(v) ? '' : 'none'}">${known(v) ? esc(v) : '–'}</b></div>`).join('');
-  $('#t-log').textContent = `${s.lines} changes saved to ${s.log}`;
+  $('#t-log').textContent = `Bluetooth ${s.call.bt}, call code ${s.call.status}, brightness ${s.bright}%. ${s.lines} changes saved to ${s.log}`;
 }
 
 /* ---------- once a second ---------- */

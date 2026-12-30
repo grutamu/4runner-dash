@@ -9,6 +9,9 @@ run() { "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-
 pids=(); for s in home radio apps test truck trail data trips service settings; do run $s "#$s" --screenshot="$out/$s.png" >/dev/null & pids+=($!); done
 run quiet '?quiet#home' --screenshot="$out/quiet.png" >/dev/null & pids+=($!)
 run crash '?crash#home' --screenshot="$out/crash.png" >/dev/null & pids+=($!)
+run song '?song#home' --screenshot="$out/song.png" >/dev/null & pids+=($!)
+run phone '?calling#phone' --screenshot="$out/phone.png" >/dev/null & pids+=($!)
+run controls '?controls#home' --screenshot="$out/controls.png" >/dev/null & pids+=($!)
 run path '?path#trail' --screenshot="$out/path.png" >/dev/null & pids+=($!)
 VT=60000 run checks '?check#home' --dump-dom > "$tmp/dom" & pids+=($!)
 for p in "${pids[@]}"; do wait "$p"; done
