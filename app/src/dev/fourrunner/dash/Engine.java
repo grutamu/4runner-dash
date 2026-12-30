@@ -40,7 +40,7 @@ class Engine {
 
     // Latest readings. NaN means not known, and is never replaced by a guess.
     private double speed = Double.NaN, alt = Double.NaN, bearing = Double.NaN, volts = Double.NaN, range = Double.NaN;
-    private double mpg = Double.NaN, instant = Double.NaN, grade = Double.NaN, lat = Double.NaN, lon;
+    private double mpg = Double.NaN, boxMpg = Double.NaN, instant = Double.NaN, grade = Double.NaN, lat = Double.NaN, lon;
     private long fixAt, canAt;
     private int doors, ignition = -1;
     /** -1 until the radio has said. The readout is only drawn once this is known to be 0. */
@@ -97,7 +97,8 @@ class Engine {
         int[] b = bytes(f.data);
         canAt = f.at;
         if (f.id == 0x21 && b.length >= 6) range = known(b[4] << 8 | b[5]);
-        if (f.id == 0x22 && b.length >= 3) instant = known(b[1] << 8 | b[2]) / 10;
+        // This truck's CAN box sends a constant 0 here, even on a drive, so 0 means not supplied.
+        if (f.id == 0x22 && b.length >= 3) boxMpg = (b[1] | b[2]) == 0 ? Double.NaN : known(b[1] << 8 | b[2]) / 10;
         if (f.id == 0x23 && b.length >= 3) mpg = known(b[1] << 8 | b[2]) / 10;
         if (f.id == 0x24 && b.length >= 2) {
             doors = b[0];
@@ -163,6 +164,8 @@ class Engine {
         volts = v > 5 && v < 20 ? v : Double.NaN;
         if (now - fixAt > 8000) { speed = Double.NaN; grade = Double.NaN; }
         boolean moving = speed > 2.2, can = now - canAt < 10_000;
+        instant = Rules.mpg(ctx.obd.get("speed"), ctx.obd.get("air"));
+        if (Double.isNaN(instant) && can) instant = boxMpg;
         // Only with the key on, as told by the CAN box. Not knowing counts as off, so a parked truck is never kept awake.
         ctx.obd.want(prefs.on("obd") && can && ignition > 0, prefs.get("obdDevice"));
 
@@ -188,7 +191,7 @@ class Engine {
             alert("About " + (int) range + " miles of fuel left", "Your low range alert is set to " + (int) miles + " miles.");
         List<String> open = openDoors();
         if (prefs.on("doors") && doorOpen.update(now, moving && !open.isEmpty(), open.isEmpty())) alert(open.get(0) + " is open", "Pull over when it is safe and close it.");
-        if (trip != null && ignition != 0) truck.record(trip.start, now, speed * MPH, volts, alt / FOOT, can ? instant : Double.NaN);
+        if (trip != null && ignition != 0) truck.record(trip.start, now, speed * MPH, volts, alt / FOOT, instant);
         truck.step(now);
         if (!serviceChecked && now - began > 60_000) { serviceChecked = true; checkService(); }
 
@@ -218,7 +221,7 @@ class Engine {
             if (prefs.on("upload") && (moving || ignition > 0)) uploader.add(
                 Rules.metric("speed_mph", speed * MPH, now) + Rules.metric("battery_volts", volts, now)
                 + Rules.metric("elevation_feet", alt / FOOT, now) + (can ? Rules.metric("range_miles", range, now)
-                + Rules.metric("mpg_average", mpg, now) + Rules.metric("mpg_now", instant, now) : "")
+                + Rules.metric("mpg_average", mpg, now) : "") + Rules.metric("mpg_now", instant, now)
                 + obdMetric("engine_rpm", "rpm", now) + obdMetric("throttle_percent", "throttle", now) + obdMetric("load_percent", "load", now)
                 + obdMetric("coolant_f", "coolant", now) + obdMetric("trans_pan_f", "transPan", now) + obdMetric("trans_converter_f", "transConverter", now)
                 + obdMetric("intake_f", "intake", now) + obdMetric("outside_f", "outside", now) + obdMetric("fuel_gallons", "fuel", now));
@@ -351,7 +354,7 @@ class Engine {
         for (double[] p : profile) prof.put(new JSONArray().put(Math.round((road - p[0]) / MILE * 100) / 100.0).put(Math.round(p[1] / FOOT)));
         JSONArray open = new JSONArray(openDoors());
         JSONObject out = new JSONObject().put("speed", num(speed * MPH)).put("alt", num(alt / FOOT)).put("bearing", num(bearing)).put("grade", num(grade))
-            .put("volts", num(volts)).put("ignition", ignition).put("reverse", reverse).put("doorBits", doors).put("doors", open)
+            .put("volts", num(volts)).put("mpgNow", num(instant)).put("ignition", ignition).put("reverse", reverse).put("doorBits", doors).put("doors", open)
             .put("day", Double.isNaN(lat) ? JSONObject.NULL : (Object) Rules.daylight(System.currentTimeMillis(), lat, lon))
             .put("trip", trip == null ? JSONObject.NULL : summary(trip)).put("profile", prof).put("path", prefs.on("path") ? pathJson() : JSONObject.NULL)
             .put("autoIn", prefs.on("autoCarplay") && autoOpen.left(SystemClock.elapsedRealtime()) >= 0 ? (Object) autoOpen.left(SystemClock.elapsedRealtime()) : JSONObject.NULL)

@@ -31,6 +31,7 @@ public class Obd {
     private static final Object[][] ASKS = {
         {"7E0", "010C0D", 1000},    // engine speed, road speed
         {"7E0", "01110405", 1000},  // throttle, load, coolant
+        {"7E0", "0110", 2000},      // air going into the engine, for mpg
         {"7E0", "2185", 1000},      // gear, converter lock-up
         {"7E0", "2182", 2000},      // transmission temperatures
         {"7E0", SHIFTER, 1000},     // where the shifter is: 2185 says first gear in Park too
@@ -192,13 +193,14 @@ public class Obd {
             case "0A": to.setCodes("permanent", codes(b)); return;
             default: // standard readings: number, then its value, one after another
                 for (int i = 0; i < b.length; ) {
-                    int pid = b[i++], size = pid == 0x0C ? 2 : pid == 0x01 ? 4 : 1;
+                    int pid = b[i++], size = pid == 0x0C || pid == 0x10 ? 2 : pid == 0x01 ? 4 : 1;
                     if (i + size > b.length) return;
                     int v = b[i];
                     switch (pid) {
                         case 0x01: to.put("light", v >> 7, 0, 1, until); break;
                         case 0x0C: to.put("rpm", (v << 8 | b[i + 1]) / 4.0, 0, 8000, until); break;
                         case 0x0D: to.put("speed", v / 1.609344, 0, 150, until); break;
+                        case 0x10: to.put("air", (v << 8 | b[i + 1]) / 100.0, 0.01, 655, until); break; // grams a second
                         case 0x11: to.put("throttle", v / 2.55, 0, 100, until); break;
                         case 0x04: to.put("load", v / 2.55, 0, 100, until); break;
                         case 0x05: to.put("coolant", f(v - 40), -39, 415, until); break;

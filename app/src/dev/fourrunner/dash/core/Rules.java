@@ -84,6 +84,16 @@ public class Rules {
     }
 
     /**
+     * Mpg at this moment, from road speed and the air going into the engine (grams a second). The engine burns about 1 gram
+     * of fuel for every 14.1 of air, and a gallon of pump gas with 10% ethanol weighs about 2830 grams. An estimate: it runs
+     * high while coasting, when hardly any fuel is used, so it stops at 99. NaN when either reading is missing.
+     */
+    public static double mpg(double mph, double air) {
+        if (Double.isNaN(mph) || Double.isNaN(air) || air <= 0) return Double.NaN;
+        return Math.min(99, mph / (air / 14.1 / 2830 * 3600));
+    }
+
+    /**
      * Mileage for the service reminders, given what the truck's odometer request says. It has not been checked against the
      * dash yet, so it may only fill in a missing mileage or fine-tune one that already agrees.
      */

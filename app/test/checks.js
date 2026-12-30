@@ -9,6 +9,9 @@ if (location.search.includes('check')) (async () => {
   ok('no script errors', !document.title.startsWith('ERR') && !$('.broke'));
   ok('no sample values left', !/212 mi|1,596|14\.1|18\.6|7,840|Sample FM|Long Way Up/.test($('#stage').textContent));
   ok('range 123', txt('#range') === '123'); ok('average 16', txt('[data-v=average]') === '16.0 mpg'); ok('battery 13.7', txt('[data-v=battery]') === '13.7 V');
+  ok('the zeros from the CAN box are not shown as mpg', txt('[data-v=instant]') === '–'); ok('drive time comes from the trip', txt('[data-v=driving]') === '1:00 h:mm');
+  { const t = drive.trip; drive.trip = {...t, end: t.start + 7.9 * 60000}; drive.mpgNow = 18.24; await wait(1100); ok('drive time counts minutes, and mpg shows', txt('[data-v=driving]') === '0:07 h:mm' && txt('[data-v=instant]') === '18.2 mpg');
+    drive.trip = null; await wait(1100); ok('0:00 before setting off', txt('[data-v=driving]') === '0:00 h:mm'); drive.trip = t; drive.mpgNow = null; }
   ok('parked GPS drift reads 0', txt('.speed b') === '0'); ok('station', txt('[data-freq]') === '94.7' && txt('[data-name]') === 'TEST FM');
   { const b = $('#stage').getBoundingClientRect(), W = document.documentElement.clientWidth, H = document.documentElement.clientHeight, near = (x, y) => Math.abs(x - y) < 1.5; ok('fits the window', b.width < W + 1.5 && b.height < H + 1.5 && (near(b.width, W) || near(b.height, H))); }
   click('.cp'); ok('CarPlay opens the real app', last() === '["carplay"]');

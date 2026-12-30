@@ -77,8 +77,7 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 /* ---------- CAN messages (Topway 0x501), decoded the way the radio's own Toyota pages do ---------- */
 const u16 = (b, i) => b[i] * 256 + b[i + 1], tenth = n => n === 0xffff ? null : (n / 10).toFixed(1);
 const CAN = {
-  0x21: b => ({avgSpeed: u16(b, 0) / 10, minutes: u16(b, 2), range: u16(b, 4)}),
-  0x22: b => ({instant: tenth(u16(b, 1))}),
+  0x21: b => ({range: u16(b, 4)}) /* average speed and minutes driven come first, but this truck always sends 0 for both */,
   0x23: b => ({average: tenth(u16(b, 1)), trips: [1, 2, 3, 4, 5].map(i => tenth(u16(b, 1 + 2 * i)))}),
 };
 const NAMES_ = {0x21: 'Trip: speed, time, range', 0x22: 'Fuel use right now', 0x23: 'Fuel use by trip', 0x24: 'Doors and body (not decoded)', 0x25: 'Tires (unconfirmed)', 0x26: 'Vehicle settings', 0x27: 'Fuel use by minute'};
@@ -145,7 +144,7 @@ $('.bright').remove(); $$('.tog button:not(#night)').forEach(b => b.remove());
   $('.rec', T).remove(); }
 $('.log dl').innerHTML = '<dt>Truck messages</dt><dd id="l-can"></dd><dt>Changes saved</dt><dd id="l-lines"></dd><dt>Data adapter</dt><dd id="l-obd"></dd>';
 { const [m, s] = $$('.log button'); m.onclick = () => { Dash.mark(); m.textContent = 'Marked'; setTimeout(() => m.textContent = 'Mark this moment', 1200); }; s.remove(); }
-const PLOTS = [['Speed', 'mph', () => S.speed, 0, 80], ['Battery', 'V', () => S.battery, 11, 15], ['Right now', 'mpg', () => S.can.instant == null ? null : +S.can.instant, 0, 40], ['Elevation', 'ft', () => S.alt, null, null],
+const PLOTS = [['Speed', 'mph', () => S.speed, 0, 80], ['Battery', 'V', () => S.battery, 11, 15], ['Right now', 'mpg', () => S.drive.mpgNow, 0, 40], ['Elevation', 'ft', () => S.alt, null, null],
   ['Engine', 'rpm', () => obd('rpm'), 0, 6000], ['Trans temp', '°F', () => obd('transPan'), 60, 260], ['Coolant', '°F', () => obd('coolant'), 60, 260]];
 const SHOWN = {gps: ['Speed', 'Battery', 'Right now', 'Elevation'], obd: ['Speed', 'Engine', 'Trans temp', 'Coolant']};
 PLOTS.forEach(p => S.plots[p[0]] = []);
@@ -197,7 +196,9 @@ function tick() {
   const range = live && c.range !== 0xffff ? c.range : null, avg = c.average, bat = S.battery == null ? null : S.battery.toFixed(1), alt = S.alt == null ? null : Math.round(S.alt).toLocaleString('en-US');
   set($('#range'), range); const fuel = obd('fuel'), gear = obd('gear'); $('#ago').textContent = fuel != null ? fuel.toFixed(1) + ' gal' : live ? '' : 'Truck is quiet';
   $('.gear span').textContent = shifted(g.reverse, obd('shifter'), gear >= 1 && gear <= 5 ? 'Gear ' + gear : '', obd('speed')) || '\u00a0'; // the space keeps the layout still
-  const val = {instant: [c.instant, 'mpg'], average: [avg, 'mpg'], battery: [bat, 'V'], driving: [live ? `${Math.floor(c.minutes / 60)}:${String(c.minutes % 60).padStart(2, '0')}` : null, 'h:mm'], alt: [alt, 'ft'], heading: [S.heading, ''], range: [range, 'mi'],
+  // Counted from the first movement to the latest GPS fix. No drive yet is 0:00, unless GPS is silent too.
+  const min = g.trip ? Math.max(0, Math.floor((g.trip.end - g.trip.start) / 60000)) : g.speed == null ? null : 0;
+  const val = {instant: [g.mpgNow == null ? null : g.mpgNow.toFixed(1), 'mpg'], average: [avg, 'mpg'], battery: [bat, 'V'], driving: [min == null ? null : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`, 'h:mm'], alt: [alt, 'ft'], heading: [S.heading, ''], range: [range, 'mi'],
     rpm: [whole(obd('rpm')), 'rpm'], trans: [whole(obd('transPan')), '°F'], coolant: [whole(obd('coolant')), '°F']};
   for (const k in val) $$(`[data-v="${k}"]`).forEach(e => set(e, ...val[k]));
   $$('.met>div,.vit>div').forEach(e => { const k = $('[data-v]', e).dataset.v; e.classList.toggle('warn', !!(g.hot.trans && k === 'trans' || g.hot.coolant && k === 'coolant')); });
