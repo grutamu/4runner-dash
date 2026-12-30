@@ -3,7 +3,7 @@
 A Tesla-style home screen for a Toyota 4Runner with a CarTrimHome T10 Android head unit. It controls
 the FM/AM radio and shows what the truck is doing. CarPlay keeps doing maps and music.
 
-**Status:** version 0.6 is built but not installed; version 0.1 runs on the truck's radio as the home screen, with live range, mpg, battery, GPS speed,
+**Status:** version 0.6 runs on the truck's radio as the home screen, installed 2026-12-30; most of what is new since 0.1 is not yet checked in the truck. Version 0.1 showed live range, mpg, battery, GPS speed,
 station, volume and an app drawer. Values the radio does not supply show as a dash, never as a sample number.
 
 ## Sketches
@@ -53,14 +53,23 @@ in a browser on the head unit to check sizes from the driver's seat.
 
 ```bash
 app/build.sh                      # build app/build/4runner-dash.apk
-app/build.sh <head unit IP>:5555  # build and install
+app/build.sh <head unit IP>:5555  # build and install, from the MacBook only
 app/test/run.sh                   # check the page in desktop Chrome with captured truck messages
 ```
 
 It is a small Java app showing the prototype page full screen. `app/assets/live.js` connects the page to the
 truck, so a design change in `design/prototype` reaches the app on the next build. It needs a JDK and the Android
-command-line tools, but no Gradle. Only the optional
-Grafana uploader may use the network, and it starts switched off.
+command-line tools, but no Gradle. Only two parts may use the network: the updater, which reads this project's GitHub
+releases, and the optional Grafana uploader, which starts switched off.
+
+### Releases and updates
+
+GitHub builds the app. Work goes on a branch and into a pull request, which is built and tested. Merging it to `main` publishes a
+[release](https://github.com/grutamu/4runner-dash/releases/latest), and the dash downloads it and
+[asks to install it](docs/features.md#automatic-updates). Any computer can do this, because GitHub holds the signing key.
+
+Android only updates an app signed with the same key. That key is `~/.android/debug.keystore` on the MacBook. GitHub will not show
+its copy again, so **keep a backup**: without it, updating means uninstalling, which erases trips and settings.
 
 The wrench icon opens a test page with every message from the truck and radio. Changes are also saved on the
 radio in `Android/data/dev.fourrunner.dash/files/log`, without location.

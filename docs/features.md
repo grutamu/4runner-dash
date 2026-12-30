@@ -135,6 +135,22 @@ away. Mpg is miles from the truck's odometer divided by how far the gauge fell.
 
 Already there from version 0.4: a phone on the radio's Bluetooth shows its song on Home, with previous, play and next. Not tested yet.
 
+## Automatic updates
+
+Starts on. The dash reads this project's GitHub releases 30 seconds after starting and every 6 hours, downloads a newer version,
+and checks it against its published checksum. Nothing about the truck is sent.
+
+- It offers each version once, on Home, never while moving or in reverse. After that it waits under Settings, **Install**.
+- Android asks **"Do you want to install an update?"** every time. Android 10 gives an ordinary app no way to skip that.
+- The first time, Android also wants **Allow from this source** switched on for 4Runner Dash. Then go back and tap Install again.
+- **Restart the radio once after replacing version 0.1 or 0.2.** They had no internet permission, and Android 10 keeps blocking the app
+  until a restart (`EPERM` in the log). Turning the key off is not enough, because the radio only sleeps. Seen on the truck and on an emulator.
+- Settings, trips and permissions are kept. Android refuses an update that is not signed with the same key.
+
+**Check in the truck:** the dash comes back as the home screen after an update, and the dongle still does not open CarPlay by itself.
+
+How a change becomes a release: [the ship-change skill](../.claude/skills/ship-change/SKILL.md).
+
 ## Reverse
 
 Nothing may cover the backup camera. The radio announces reverse with message `0x9f1c` and through
@@ -147,7 +163,7 @@ reverse ends. The readout is not drawn at all until the radio has said it is *no
 Sends speed, voltage, elevation, range, mpg and trip totals every 10 seconds of driving to
 `<address>/api/v1/import/prometheus`, the VictoriaMetrics import format. Location is never sent. Readings queue on
 the radio (up to 40 MB) and go when Wi-Fi is available. Plain `http` is only accepted for home network addresses,
-and redirects are not followed. The page itself is blocked from the network; only this uploader uses it.
+and redirects are not followed. The page itself is blocked from the network; only this uploader and the updater use it.
 
 Still needed at home: a VictoriaMetrics server, and a Grafana data source pointing at it.
 

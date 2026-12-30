@@ -30,6 +30,7 @@ class Prefs {
             {"hotTrans", "1"}, {"transMax", "240"}, {"hotCoolant", "1"}, {"coolantMax", "230"},
             {"tireWatch", "1"}, {"tirePsi", "28"}, {"tireMap", "0,1,2,3"}, {"codes", "1"}, {"fillUps", "1"},
             {"obd", "0"}, {"obdDevice", ""},   // Bluetooth OBD-II adapter; empty means the first paired OBDLink
+            {"updates", "1"}, {"updateSeen", ""},   // looks on GitHub; updateSeen is the version last offered on screen
             {"doors", "1"}, {"doorNames", "{}"},
             {"stations", "1"}, {"stationList", "[]"}};
         for (String[] x : d) DEFAULTS.put(x[0], x[1]);
