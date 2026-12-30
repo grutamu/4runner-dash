@@ -33,8 +33,12 @@ if (location.search.includes('check')) (async () => {
     ok('home shows the song from CarPlay', other() && txt('.song b') === '<b>Song</b>' && txt('.song span') === 'Someone' && txt('.fm .hd span') === 'CarPlay' && getComputedStyle(b).display === 'none');
     click('[data-media="next"]'); ok('next goes to that app', last() === '["media","next"]');
     src(1); await wait(1100); ok('the radio takes over when it plays', !other() && txt('.fm .hd span') === 'FM radio' && getComputedStyle(b).display !== 'none' && getComputedStyle($('.song')).display === 'none');
-    src(0); radioState.playing = {allowed: true, app: 'CarPlay', title: '', artist: '', playing: true}; await wait(1100); ok('says so when the song is not shared', /does not share/.test(txt('.song span')));
-    radioState.playing.playing = false; await wait(1100); ok('back to the radio when nothing plays', !other()); }
+    src(0); radioState.playing = {allowed: true, app: 'CarPlay', title: '', artist: '', playing: true}; await wait(1100); ok('says so when the song is not shared', txt('.song span') === 'Song name not shared');
+    radioState.playing.playing = false; await wait(1100); ok('no radio on home when nothing plays', other() && txt('.song b') === 'Nothing playing' && getComputedStyle($('.song-keys')).display === 'none' && getComputedStyle($('.fm .pr')).display === 'none');
+    radioState.playing = {allowed: false, app: '', title: '', artist: '', playing: false, audio: true}; await wait(1100); ok('says audio is playing when the app is unknown', txt('.song b') === 'Audio is playing' && !$('.names').hidden);
+    click('.names'); ok('asks to see song names', last() === '["allowPlaying"]');
+    prefs.nowPlaying = '0'; await wait(1100); ok('with the switch off, home always shows the radio', !other() && getComputedStyle($('.fm .pr')).display !== 'none'); prefs.nowPlaying = '1';
+    radioState.playing = {allowed: true, app: '', title: '', artist: '', playing: false, audio: false}; }
 
   click('.dock [aria-label="Quick controls"]'); ok('quick controls open', !!$('#q-bright') && $('#q-bright').value === '70' && txt('#q-vol') === '12');
   $('#q-bright').value = 40; $('#q-bright').oninput(); ok('dragging changes brightness', last() === '["brightness",40,false]'); await wait(1100); ok('slider stays put while dragging', $('#q-bright').value === '40'); $('#q-bright').onchange(); ok('letting go keeps it', last() === '["brightness",40,true]');

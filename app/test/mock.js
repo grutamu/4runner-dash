@@ -14,7 +14,7 @@ const graphs = full => ({every: 10, keys: {speed: series(wave(300, x => Math.max
   ...(full ? {trans: series(wave(300, x => 120 + 95 * Math.min(1, x * 3) + 32 * Math.max(0, Math.sin(x * 8 - 2)))), coolant: series(wave(300, x => 110 + 80 * Math.min(1, x * 5))), rpm: series(wave(300, x => 1700 + 700 * Math.sin(x * 23)))} : {})}});
 if (location.search.includes('path')) { prefs.path = '1'; drive.path = {count: 80, home: 1.3, homeBearing: 225, points: Array.from({length: 80}, (_, i) => [-1400 + i * 17 + Math.round(200 * Math.sin(i / 8)), -1500 + i * 19])}; }
 if (quiet) Object.assign(drive, {speed: null, alt: null, bearing: null, volts: null, trip: null, profile: [], ignition: -1, reverse: -1});
-window.radioState = {muted: 0, bright: 70, canDim: true, call: {bt: 0, status: 0, number: '', name: ''}, playing: {allowed: true, app: '', title: '', artist: '', playing: false}};
+window.radioState = {muted: 0, bright: 70, canDim: true, call: {bt: 0, status: 0, number: '', name: ''}, playing: {allowed: true, app: '', title: '', artist: '', playing: false, audio: false}};
 radioState.update = {ready: false, version: '', notes: '', text: 'Up to date: version 0.6.14'};
 if (location.search.includes('update')) radioState.update = {ready: true, version: '0.6.15', notes: 'Add a sample feature\nFix a sample problem', text: 'Version 0.6.15 is ready to install'};
 window.pairedDevices = [];
@@ -25,6 +25,8 @@ if (location.search.includes('obd')) { prefs.obd = '1'; pairedDevices = [{name: 
   Object.assign(drive, {tires: [32.6, 33.1, 31.8, 24.2], spare: 30, tankMpg: 16.4, codes: {t: now() - H / 6, light: true, stored: [code('P0456', 'Very small fuel vapor leak, sometimes a loose gas cap')], pending: [{code: 'P0171', text: 'Too much air or too little fuel, bank 1 (running lean)', first: null}], permanent: []}});
   fillList = [[60, 12.1, false, null, null], [40, 17.8, true, 268, 15.9], [18, 16.2, true, 281, 17.2], [3, 14.9, true, 244, 16.6]].map(([d, added, full, miles, mpg]) => ({t: now() - d * 24 * H, added, full, miles, mpg, measured: mpg ? 200 : null, used: mpg ? 200 / mpg : null})); }
 if (location.search.includes('song')) radioState.playing = {allowed: true, app: 'CarPlay', title: 'A Sample Song With a Rather Long Name', artist: 'Sample Artist', playing: true};
+if (location.search.includes('noaccess')) radioState.playing = {allowed: false, app: '', title: '', artist: '', playing: false, audio: true};
+if (location.search.includes('tuner')) setTimeout(() => onFrame(F(0x301, 1, '')), 300);
 if (location.search.includes('calling')) radioState.call = {bt: 1, status: 1, number: '555 0100', name: 'Sample Caller'};
 if (quiet) Object.assign(radioState, {muted: -1, bright: -1, canDim: false, call: {bt: -1, status: -1, number: '', name: ''}});
 if (location.search.includes('controls')) setTimeout(() => document.querySelector('.dock [aria-label="Quick controls"]').click(), 900);

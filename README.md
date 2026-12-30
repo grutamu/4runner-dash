@@ -91,6 +91,7 @@ It only reads information, and stops if the connection drops. Results go in `pro
 
 - [Head unit research](docs/head-unit.md): what the T10 is and how an app can talk to it
 - [Version 0.4](docs/features.md#version-04): CarPlay at start-up, quick controls, now playing, phone, and how to test them
+- [Now playing](docs/features.md#home-shows-what-is-playing): Home shows the radio only while it plays
 - [Version 0.6](docs/features.md#version-06-alerts-codes-tires-fill-ups-and-drive-graphs): heat and tire alerts, engine codes, automatic fill-ups, drive graphs
 - [Version 0.5](docs/features.md#version-05-truck-data-adapter): engine and transmission readings from a Bluetooth OBD-II adapter
 - [Optional features](docs/features.md): what each switch does and what still needs checking in the truck
