@@ -64,8 +64,9 @@ const ROWS = [
   ['fillUps', 'Automatic fill-up log', 'Needs the data adapter. Works out mpg from the fuel gauge'],
   ['obd', 'Truck data adapter', 'Engine, transmission and fuel readings from a Bluetooth OBD-II adapter', () => '<button data-act="adapter">Adapter</button>'],
   ['upload', 'Send drives to Grafana', 'Over Wi-Fi. Never includes your location', () => '<button data-act="address">Address</button>'],
+  ['updates', 'Automatic updates', 'Gets new versions from GitHub and asks before installing', () => S.state && S.state.update.ready ? '<button data-act="install" class="go">Install</button>' : '<button data-act="check">Check now</button>'],
 ];
-const about = (k, d) => k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : d;
+const about = (k, d) => k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
 function settings() {
   const o = S.state && !S.state.overlay ? '<div class="set warn"><div><b>Alerts cannot show over CarPlay yet</b><span>Android needs your permission for that</span></div><button data-act="allow">Allow</button></div>' : '';
   $('#sets').innerHTML = o + ROWS.map(([k, n, d, more]) => `<div class="set"><div><b>${n}</b><span data-about="${k}">${esc(about(k, d))}</span></div>${more && on(k) ? more() : ''}<button class="sw ${on(k) ? 'on' : ''}" role="switch" aria-checked="${on(k)}" aria-label="${n}" data-sw="${k}"><i></i></button></div>`).join('');
@@ -81,7 +82,18 @@ const ACT = {
   allowBrightness() { Dash.allowBrightness() || toast('This radio has no page for that permission.'); },
   allow() { Dash.allowOverlays() || toast('This radio has no page for that permission.'); },
   doors, address, adapter,
+  check() { Dash.checkUpdate(); toast('Checking GitHub…'); },
+  install() { const m = Dash.installUpdate(); if (m) toast(m); },
 };
+/* A new version is offered once, parked, on the home screen. After that it waits under Settings. */
+function offer() {
+  const u = S.state.update, d = S.drive;
+  if (!on('updates') || !u.ready || P().updateSeen === u.version || stage.dataset.screen !== 'home' || !$('#modal').hidden || d.autoIn != null || d.reverse === 1 || d.speed > 5) return;
+  put('updateSeen', u.version);
+  const m = modal(`<h2>Version ${esc(u.version)} is ready</h2><p class="news">${esc(u.notes)}</p><p>The dash closes for a moment while it installs. Your settings and trips are kept.</p><div class="row2"><button data-no>Later</button><button data-yes class="go">Install</button></div>`);
+  $('[data-no]', m).onclick = () => { close(); toast('It is under Settings when you want it.'); }; $('[data-yes]', m).onclick = () => { close(); ACT.install(); };
+}
+let wasReady = false;
 /* A Bluetooth OBD-II adapter. Android does the pairing; here it is only chosen. */
 function adapterText() {
   const o = S.obd, n = o.name || 'the adapter';
@@ -357,7 +369,9 @@ D.onTick = () => {
   if (s === 'phone') phone();
   song(); quick(); adapters(); if (s === 'truck') tires(); else swap = null;
   if (s === 'service' && $('#codes') && $('#codes').dataset.v !== JSON.stringify(d.codes)) { $('#codes').dataset.v = JSON.stringify(d.codes); $('#codes').innerHTML = codes(); }
-  if (s === 'settings') ['obd', 'upload'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
+  if (s === 'settings') ['obd', 'upload', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
+  if (S.state.update.ready !== wasReady) { wasReady = S.state.update.ready; if (s === 'settings') settings(); }
+  offer();
   if (d.autoIn != null) { counting = true; toast(`Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }
   if (learning) learn();
   const named = Object.values(list('doorNames')).some(n => n !== 'Ignore');

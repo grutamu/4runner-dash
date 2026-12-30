@@ -33,6 +33,7 @@ class Engine {
     private final CarInfo car;
     final Overlays overlays;
     final Uploader uploader;
+    final Updater updater;
     private final Handler ui = new Handler(Looper.getMainLooper()), io;
     private final File dir;
 
@@ -69,6 +70,7 @@ class Engine {
         prefs = new Prefs(c);
         overlays = new Overlays(c);
         uploader = new Uploader(c, prefs);
+        updater = new Updater(c, c.log);
         dir = c.getFilesDir();
         new File(dir, "drives").mkdirs();
         HandlerThread t = new HandlerThread("engine-io"); t.start();
@@ -116,6 +118,8 @@ class Engine {
     }
 
     synchronized boolean notInReverse() { return reverse == 0; }
+    /** Not known to be moving or in reverse. */
+    synchronized boolean parked() { return reverse != 1 && !(speed > 2.2); }
 
     synchronized void fix(Location l) {
         long now = System.currentTimeMillis();
@@ -214,6 +218,7 @@ class Engine {
                 + obdMetric("coolant_f", "coolant", now) + obdMetric("trans_pan_f", "transPan", now) + obdMetric("trans_converter_f", "transConverter", now)
                 + obdMetric("intake_f", "intake", now) + obdMetric("outside_f", "outside", now) + obdMetric("fuel_gallons", "fuel", now));
         }
+        if (prefs.on("updates")) updater.tick();
         if (ticks % 30 == 0 && trip != null) truck.save();
         if (ticks % 60 == 0 && prefs.on("upload")) uploader.send();
     }
