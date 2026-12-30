@@ -26,7 +26,7 @@ import org.json.JSONObject;
 class Engine {
     static final double MILE = 1609.344, FOOT = 0.3048, MPH = 2.23694;
     private static final long NEW_TRIP_GAP = 15 * 60_000;
-    private static final int MAX_TRIPS = 500, MAX_PATH = 6000;
+    private static final int MAX_TRIPS = 500, MAX_PATH = 6000, MAX_GRAPHS = 150;
 
     private final App ctx;
     final Prefs prefs;
@@ -58,6 +58,7 @@ class Engine {
     private long ticks;
     private String[] waiting; // an alert held back while in reverse
 
+    final Truck truck;
     private final Rules.AutoOpen autoOpen = new Rules.AutoOpen();
     /** Set by the dash while it is the screen in front, null otherwise. */
     Runnable openCarplay;
@@ -69,10 +70,12 @@ class Engine {
         overlays = new Overlays(c);
         uploader = new Uploader(c, prefs);
         dir = c.getFilesDir();
+        new File(dir, "drives").mkdirs();
         HandlerThread t = new HandlerThread("engine-io"); t.start();
         io = new Handler(t.getLooper());
         trips = readArray("trips.json");
         voltLog = readArray("volts.json");
+        truck = new Truck(this, c.obd, prefs);
         loadPath();
         resumeTrip();
         autoOpen.arm(System.currentTimeMillis());
@@ -153,6 +156,8 @@ class Engine {
         volts = v > 5 && v < 20 ? v : Double.NaN;
         if (now - fixAt > 8000) { speed = Double.NaN; grade = Double.NaN; }
         boolean moving = speed > 2.2, can = now - canAt < 10_000;
+        // Only with the key on, as told by the CAN box. Not knowing counts as off, so a parked truck is never kept awake.
+        ctx.obd.want(prefs.on("obd") && can && ignition > 0, prefs.get("obdDevice"));
 
         if (voltsDue && !Double.isNaN(volts)) {
             voltsDue = false;
@@ -176,6 +181,8 @@ class Engine {
             alert("About " + (int) range + " miles of fuel left", "Your low range alert is set to " + (int) miles + " miles.");
         List<String> open = openDoors();
         if (prefs.on("doors") && doorOpen.update(now, moving && !open.isEmpty(), open.isEmpty())) alert(open.get(0) + " is open", "Pull over when it is safe and close it.");
+        if (trip != null && ignition != 0) truck.record(trip.start, now, speed * MPH, volts, alt / FOOT, can ? instant : Double.NaN);
+        truck.step(now);
         if (!serviceChecked && now - began > 60_000) { serviceChecked = true; checkService(); }
 
         if (autoOpen.update(now, reverse, openCarplay != null) && prefs.on("autoCarplay")) openCarplay.run();
@@ -194,14 +201,24 @@ class Engine {
             if (pendingMetres > 0 && prefs.on("service") && prefs.num("odo") > 0)
                 prefs.set("odo", String.valueOf(prefs.num("odo") + pendingMetres / MILE));
             pendingMetres = 0;
+            if (prefs.on("service")) {
+                double odo = prefs.num("odo"), read = Rules.odometer(odo, ctx.obd.get("odometer"));
+                if (read != odo) prefs.set("odo", String.valueOf(read));
+            }
             if (trip != null) saveOpenTrip();
             if (prefs.on("upload") && (moving || ignition > 0)) uploader.add(
                 Rules.metric("speed_mph", speed * MPH, now) + Rules.metric("battery_volts", volts, now)
                 + Rules.metric("elevation_feet", alt / FOOT, now) + (can ? Rules.metric("range_miles", range, now)
-                + Rules.metric("mpg_average", mpg, now) + Rules.metric("mpg_now", instant, now) : ""));
+                + Rules.metric("mpg_average", mpg, now) + Rules.metric("mpg_now", instant, now) : "")
+                + obdMetric("engine_rpm", "rpm", now) + obdMetric("throttle_percent", "throttle", now) + obdMetric("load_percent", "load", now)
+                + obdMetric("coolant_f", "coolant", now) + obdMetric("trans_pan_f", "transPan", now) + obdMetric("trans_converter_f", "transConverter", now)
+                + obdMetric("intake_f", "intake", now) + obdMetric("outside_f", "outside", now) + obdMetric("fuel_gallons", "fuel", now));
         }
+        if (ticks % 30 == 0 && trip != null) truck.save();
         if (ticks % 60 == 0 && prefs.on("upload")) uploader.send();
     }
+
+    private String obdMetric(String name, String reading, long now) { return Rules.metric(name, ctx.obd.get(reading), now); }
 
     void alert(String title, String text) {
         if (reverse == 1) { waiting = new String[]{title, text}; return; }
@@ -214,12 +231,23 @@ class Engine {
     private void finishTrip() {
         Trip t = trip; trip = null;
         io.post(() -> new File(dir, "open-trip.json").delete());
-        if (!t.worthKeeping() || !prefs.on("trips")) return;
+        boolean keep = t.worthKeeping() && prefs.on("trips");
+        truck.finish(keep, t.start);
+        io.post(() -> tidyDrives(keep ? -1 : t.start));
+        if (!keep) return;
         try {
             trips = add(trips, summary(t), MAX_TRIPS);
             write("trips.json", trips.toString());
             if (prefs.on("upload")) uploader.add(Rules.metric("trip_miles", t.metres / MILE, t.end) + Rules.metric("trip_climb_feet", t.climbed / FOOT, t.end));
         } catch (JSONException e) { Log.e("Dash", "trip", e); }
+    }
+    /** Removes one drive's graph, and the oldest ones beyond MAX_GRAPHS. */
+    private void tidyDrives(long drop) {
+        if (drop >= 0) new File(dir, Truck.file(drop)).delete();
+        File[] all = new File(dir, "drives").listFiles((d, n) -> n.matches("\\d+\\.json"));
+        if (all == null || all.length <= MAX_GRAPHS) return;
+        java.util.Arrays.sort(all, java.util.Comparator.comparingLong(f -> Long.parseLong(f.getName().replace(".json", ""))));
+        for (int i = 0; i < all.length - MAX_GRAPHS; i++) all[i].delete();
     }
     private static JSONObject summary(Trip t) throws JSONException {
         return new JSONObject().put("start", t.start).put("end", t.end).put("miles", t.metres / MILE).put("moving", t.movingMs / 60000.0)
@@ -312,16 +340,19 @@ class Engine {
         JSONArray prof = new JSONArray();
         for (double[] p : profile) prof.put(new JSONArray().put(Math.round((road - p[0]) / MILE * 100) / 100.0).put(Math.round(p[1] / FOOT)));
         JSONArray open = new JSONArray(openDoors());
-        return new JSONObject().put("speed", num(speed * MPH)).put("alt", num(alt / FOOT)).put("bearing", num(bearing)).put("grade", num(grade))
+        JSONObject out = new JSONObject().put("speed", num(speed * MPH)).put("alt", num(alt / FOOT)).put("bearing", num(bearing)).put("grade", num(grade))
             .put("volts", num(volts)).put("ignition", ignition).put("reverse", reverse).put("doorBits", doors).put("doors", open)
             .put("day", Double.isNaN(lat) ? JSONObject.NULL : (Object) Rules.daylight(System.currentTimeMillis(), lat, lon))
             .put("trip", trip == null ? JSONObject.NULL : summary(trip)).put("profile", prof).put("path", prefs.on("path") ? pathJson() : JSONObject.NULL)
             .put("autoIn", prefs.on("autoCarplay") && autoOpen.left(System.currentTimeMillis()) >= 0 ? (Object) autoOpen.left(System.currentTimeMillis()) : JSONObject.NULL)
             .put("upload", uploader.status()).put("prefs", prefs.json());
+        truck.json(out);
+        return out;
     }
     synchronized String history() {
-        try { return new JSONObject().put("trips", trips).put("volts", voltLog).toString(); } catch (JSONException e) { return "{}"; }
+        try { return new JSONObject().put("trips", trips).put("volts", voltLog).put("fills", truck.fills()).toString(); } catch (JSONException e) { return "{}"; }
     }
+    synchronized String graph(long start) { return truck.graph(start); }
     synchronized boolean set(String k, String v) {
         if (k.equals("uploadUrl") && v != null && !v.isEmpty() && Rules.uploadProblem(v) != null) return false;
         if (k.equals("odo")) pendingMetres = 0;
@@ -330,16 +361,16 @@ class Engine {
 
     /* ---------- small helpers ---------- */
 
-    private static Object num(double d) { return Double.isNaN(d) || Double.isInfinite(d) ? JSONObject.NULL : (Object) d; }
-    private static JSONArray add(JSONArray a, JSONObject o, int max) throws JSONException {
+    static Object num(double d) { return Double.isNaN(d) || Double.isInfinite(d) ? JSONObject.NULL : (Object) d; }
+    static JSONArray add(JSONArray a, JSONObject o, int max) throws JSONException {
         JSONArray out = new JSONArray();
         for (int i = Math.max(0, a.length() - max + 1); i < a.length(); i++) out.put(a.get(i));
         return out.put(o);
     }
-    private String read(String name) {
+    String read(String name) {
         try { return new String(new AtomicFile(new File(dir, name)).readFully(), StandardCharsets.UTF_8); } catch (java.io.IOException e) { return null; }
     }
-    private JSONArray readArray(String name) {
+    JSONArray readArray(String name) {
         try { String s = read(name); return s == null ? new JSONArray() : new JSONArray(s); }
         catch (JSONException e) { // keep the damaged file for a look instead of overwriting it
             File f = new File(dir, name);
@@ -347,7 +378,7 @@ class Engine {
             return new JSONArray();
         }
     }
-    private void write(String name, String text) {
+    void write(String name, String text) {
         io.post(() -> {
             AtomicFile f = new AtomicFile(new File(dir, name));
             FileOutputStream o = null;

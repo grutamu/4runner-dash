@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.fourrunner.dash"
-    android:versionCode="4" android:versionName="0.4">
+    android:versionCode="6" android:versionName="0.6">
   <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="28"/>
   <!-- Speed, heading, elevation, trips and the optional saved path. -->
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
@@ -8,6 +8,9 @@
   <!-- Only for Uploader, which is off until it is switched on and given an address. The page itself is blocked from the network. -->
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <!-- Only for ObdLink: a paired OBD-II adapter, off until it is switched on. ADMIN is for turning on a Bluetooth that starts off. -->
+  <uses-permission android:name="android.permission.BLUETOOTH"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
   <!-- Alerts and the readout over CarPlay. -->
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <!-- Brightness. Android asks for it on its own page. -->

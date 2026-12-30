@@ -26,6 +26,10 @@ class Prefs {
             {"service", "1"}, {"odo", "0"}, {"oilEvery", "10000"}, {"oilAt", "0"}, {"tiresEvery", "5000"}, {"tiresAt", "0"},
             {"favorites", "1"}, {"favoriteApps", "[]"},
             {"upload", "0"}, {"uploadUrl", ""},   // sends drive data over Wi-Fi
+            // These need the data adapter. Temperatures in F, see docs/features.md for why these.
+            {"hotTrans", "1"}, {"transMax", "240"}, {"hotCoolant", "1"}, {"coolantMax", "230"},
+            {"tireWatch", "1"}, {"tirePsi", "28"}, {"tireMap", "0,1,2,3"}, {"codes", "1"}, {"fillUps", "1"},
+            {"obd", "0"}, {"obdDevice", ""},   // Bluetooth OBD-II adapter; empty means the first paired OBDLink
             {"doors", "1"}, {"doorNames", "{}"},
             {"stations", "1"}, {"stationList", "[]"}};
         for (String[] x : d) DEFAULTS.put(x[0], x[1]);

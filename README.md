@@ -3,7 +3,7 @@
 A Tesla-style home screen for a Toyota 4Runner with a CarTrimHome T10 Android head unit. It controls
 the FM/AM radio and shows what the truck is doing. CarPlay keeps doing maps and music.
 
-**Status:** version 0.4 is built but not installed; version 0.1 runs on the truck's radio as the home screen, with live range, mpg, battery, GPS speed,
+**Status:** version 0.6 is built but not installed; version 0.1 runs on the truck's radio as the home screen, with live range, mpg, battery, GPS speed,
 station, volume and an app drawer. Values the radio does not supply show as a dash, never as a sample number.
 
 ## Sketches
@@ -82,6 +82,8 @@ It only reads information, and stops if the connection drops. Results go in `pro
 
 - [Head unit research](docs/head-unit.md): what the T10 is and how an app can talk to it
 - [Version 0.4](docs/features.md#version-04): CarPlay at start-up, quick controls, now playing, phone, and how to test them
+- [Version 0.6](docs/features.md#version-06-alerts-codes-tires-fill-ups-and-drive-graphs): heat and tire alerts, engine codes, automatic fill-ups, drive graphs
+- [Version 0.5](docs/features.md#version-05-truck-data-adapter): engine and transmission readings from a Bluetooth OBD-II adapter
 - [Optional features](docs/features.md): what each switch does and what still needs checking in the truck
 - [CAN and radio messages](docs/can-and-radio.md): what this truck really sends, and what it does not
 - [Vehicle data](docs/vehicle-data.md): OBD-II, adapters, Grafana, and what can be controlled

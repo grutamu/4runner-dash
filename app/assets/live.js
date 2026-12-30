@@ -16,7 +16,7 @@ const icon = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const set = (el, v, unit = '') => { if (!el) return; const none = v === null || v === undefined; el.classList.toggle('none', none);
   el.innerHTML = none ? '–' : `${esc(v)}${unit ? ` <small>${unit}</small>` : ''}`; };
-const S = {can: {}, frames: new Map(), car: {}, gps: {}, radio: {band: 0, presets: []}, plots: {}, drive: {}, prefs: {}};
+const S = {can: {}, frames: new Map(), car: {}, gps: {}, radio: {band: 0, presets: []}, plots: {}, drive: {}, prefs: {}, obd: {state: 'waiting', live: false, values: {}}};
 window.D = {S, $, $$, set, esc, icon};
 const FM = f => f >= 6400 && f <= 10800;
 
@@ -60,10 +60,18 @@ function loadApps() {
 window.onAppsChanged = () => { apps = null; loadApps(); };
 
 /* ---------- home ---------- */
-$('.gear').style.visibility = 'hidden';                       // the truck has not reported a gear yet
+$('.gear').innerHTML = '<span class="on">\u00a0</span>'; // filled in only while a data adapter reports a gear
 $('.fuel').innerHTML = '<div class="row"><div><b id="range"></b> <span>mi range</span></div><span id="ago"></span></div>';
-const tiles = [['instant', 'Right now'], ['average', 'Average'], ['battery', 'Battery'], ['driving', 'This drive'], ['alt', 'Elevation'], ['heading', 'Heading']];
-$('.met').innerHTML = tiles.map(([k, n]) => `<div><span>${n}</span><b data-v="${k}"></b></div>`).join('');
+// With a data adapter connected, engine and transmission readings take the place of the trip and GPS ones.
+const TILES = {gps: [['instant', 'Right now'], ['average', 'Average'], ['battery', 'Battery'], ['driving', 'This drive'], ['alt', 'Elevation'], ['heading', 'Heading']],
+  obd: [['rpm', 'Engine'], ['trans', 'Trans temp'], ['coolant', 'Coolant'], ['battery', 'Battery'], ['instant', 'Right now'], ['average', 'Average']]};
+let tiled = '';
+function layout() {
+  const want = S.obd.live ? 'obd' : 'gps'; if (want === tiled) return; tiled = want;
+  $('.met').innerHTML = TILES[want].map(([k, n]) => `<div><span>${n}</span><b data-v="${k}"></b></div>`).join('');
+  $('.vit').innerHTML = (want === 'obd' ? [['Trans temp', 'trans'], ['Coolant', 'coolant'], ['Battery', 'battery']] : [['Battery', 'battery'], ['Average', 'average'], ['Range', 'range']]).map(([n, k]) => `<div><span>${n}</span><b data-v="${k}"></b></div>`).join('');
+}
+const obd = k => S.obd.live && S.obd.values[k] != null ? S.obd.values[k] : null, whole = v => v == null ? null : Math.round(v).toLocaleString('en-US');
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 /* ---------- CAN messages (Topway 0x501), decoded the way the radio's own Toyota pages do ---------- */
@@ -131,17 +139,19 @@ $('#night').onclick = () => { plain(stage.dataset.screen, root.dataset.theme ===
 
 /* ---------- truck, trail and live data: only what is real ---------- */
 $$('.psi').forEach((p, i) => { p.classList.remove('low'); set($('b', p), null); $('small', p).textContent = ''; $('span', p).textContent = ['Front left', 'Front right', 'Rear left', 'Rear right'][i]; });
-$('.side dl').innerHTML = '<dt>Range</dt><dd id="s-range"></dd><dt>Average</dt><dd id="s-avg"></dd><dt>Battery</dt><dd id="s-bat"></dd><dt>Tires</dt><dd>Not confirmed</dd><dt>Doors</dt><dd id="s-doors"></dd>';
+$('.side dl').innerHTML = '<dt>Range</dt><dd id="s-range"></dd><dt>Average</dt><dd id="s-avg"></dd><dt>Battery</dt><dd id="s-bat"></dd><dt>Tires</dt><dd id="s-tires"></dd><dt>Doors</dt><dd id="s-doors"></dd><dt class="s-out" hidden>Outside</dt><dd class="s-out" id="s-outside" hidden></dd>';
 $('.bright').remove(); $$('.tog button:not(#night)').forEach(b => b.remove());
 { const T = $('.tr'); $('.prof', T).style.visibility = 'hidden'; const [e, h] = $$('.row>div', T); e.innerHTML = '<b id="r-alt"></b><span>elevation</span>'; h.innerHTML = '<b id="r-head"></b><span>heading</span>';
-  $('.vit', T).innerHTML = '<div><span>Battery</span><b id="r-bat"></b></div><div><span>Average</span><b id="r-avg"></b></div><div><span>Range</span><b id="r-range"></b></div>'; $('.rec', T).remove(); }
-$('.log dl').innerHTML = '<dt>Truck messages</dt><dd id="l-can"></dd><dt>Changes saved</dt><dd id="l-lines"></dd><dt>Data adapter</dt><dd>Not fitted</dd>';
+  $('.rec', T).remove(); }
+$('.log dl').innerHTML = '<dt>Truck messages</dt><dd id="l-can"></dd><dt>Changes saved</dt><dd id="l-lines"></dd><dt>Data adapter</dt><dd id="l-obd"></dd>';
 { const [m, s] = $$('.log button'); m.onclick = () => { Dash.mark(); m.textContent = 'Marked'; setTimeout(() => m.textContent = 'Mark this moment', 1200); }; s.remove(); }
-const PLOTS = [['Speed', 'mph', () => S.speed, 0, 80], ['Battery', 'V', () => S.battery, 11, 15], ['Right now', 'mpg', () => S.can.instant == null ? null : +S.can.instant, 0, 40], ['Elevation', 'ft', () => S.alt, null, null]];
+const PLOTS = [['Speed', 'mph', () => S.speed, 0, 80], ['Battery', 'V', () => S.battery, 11, 15], ['Right now', 'mpg', () => S.can.instant == null ? null : +S.can.instant, 0, 40], ['Elevation', 'ft', () => S.alt, null, null],
+  ['Engine', 'rpm', () => obd('rpm'), 0, 6000], ['Trans temp', '°F', () => obd('transPan'), 60, 260], ['Coolant', '°F', () => obd('coolant'), 60, 260]];
+const SHOWN = {gps: ['Speed', 'Battery', 'Right now', 'Elevation'], obd: ['Speed', 'Engine', 'Trans temp', 'Coolant']};
 PLOTS.forEach(p => S.plots[p[0]] = []);
 function livePlots() {
   $('#plots').onpointermove = $('#plots').onpointerleave = null;
-  $('#plots').innerHTML = PLOTS.map(([n, u, , lo, hi]) => {
+  $('#plots').innerHTML = SHOWN[tiled].map(n => PLOTS.find(p => p[0] === n)).map(([n, u, , lo, hi]) => {
     const d = S.plots[n], known = d.filter(v => v != null), last = d[d.length - 1];
     if (lo === null) { const m = known.length ? known.reduce((a, b) => a + b) / known.length : 0; lo = Math.min(m - 50, ...known); hi = Math.max(m + 50, ...known); }
     let path = '', pen = false; d.forEach((v, i) => { if (v == null) { pen = false; return; } path += `${pen ? 'L' : 'M'}${((60 - d.length + 1 + i) / 60 * 640).toFixed(1)} ${(92 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * 80).toFixed(1)}`; pen = true; });
@@ -160,11 +170,11 @@ $$('[data-r]').forEach(b => b.onclick = () => { const [c, a] = b.dataset.r.split
 const known = v => v != null && !/^(-1(\.0)?|\[(-1(\.0)?(, )?)+\]|null|error)$/.test(v);
 function test(s) {
   const now = Date.now();
-  $('#tws').textContent = 'Radio link: ' + s.tw; $('#cars').textContent = 'Service: ' + s.car;
+  $('#tws').textContent = 'Radio link: ' + s.tw; $('#cars').textContent = `Service: ${s.car}. Data adapter: ${S.prefs.obd !== '1' ? 'off' : S.obd.text || S.obd.state}`;
   $('#frames').innerHTML = [...S.frames.values()].sort((a, b) => (b.what === 0x501) - (a.what === 0x501) || a.what - b.what || a.id - b.id).map(f => {
     const n = f.what === 0x501 ? NAMES_[f.id] || 'Unknown' : (WHAT[f.what] || 'Message ' + f.what.toString(16)) + ' ' + f.id;
     return `<div class="fr${now - f.changed < 4000 ? ' hot' : ''}"><div><span>${n}</span><span>${f.what === 0x501 ? '0x' + f.id.toString(16) : f.arg2}</span></div>${f.data ? `<code>${esc(f.data)}</code>` : ''}</div>`; }).join('');
-  $('#vals').innerHTML = Object.entries(S.car).sort((a, b) => known(b[1]) - known(a[1])).map(([k, v]) => `<div class="kv"><span>${k}</span><b class="${known(v) ? '' : 'none'}">${known(v) ? esc(v) : '–'}</b></div>`).join('');
+  $('#vals').innerHTML = Object.entries(S.obd.values).map(([k, v]) => `<div class="kv"><span>adapter: ${k}</span><b>${esc(v)}</b></div>`).join('') + Object.entries(S.car).sort((a, b) => known(b[1]) - known(a[1])).map(([k, v]) => `<div class="kv"><span>${k}</span><b class="${known(v) ? '' : 'none'}">${known(v) ? esc(v) : '–'}</b></div>`).join('');
   $('#t-log').textContent = `Bluetooth ${s.call.bt}, call code ${s.call.status}, brightness ${s.bright}%. ${s.lines} changes saved to ${s.log}`;
 }
 
@@ -172,18 +182,23 @@ function test(s) {
 function tick() {
   if (failed) return;
   const s = JSON.parse(Dash.state()), now = Date.now(); S.car = s.values || {};
-  S.state = s; S.drive = s.drive; S.prefs = s.drive.prefs;
+  S.state = s; S.drive = s.drive; S.prefs = s.drive.prefs; S.obd = s.obd; layout();
   const g = S.drive, live = now - (S.can.at || 0) < 10000, c = live ? S.can : {};
   S.speed = g.speed; if (S.speed != null && S.speed < 1.5) S.speed = 0; // GPS drifts while parked
   S.alt = g.alt; S.battery = g.volts; S.heading = g.bearing == null ? null : COMPASS[Math.round(g.bearing / 45) % 8];
   set($('.speed b'), S.speed == null ? null : Math.round(S.speed)); $('.speed span').textContent = 'mph, GPS';
   const range = live && c.range !== 0xffff ? c.range : null, avg = c.average, bat = S.battery == null ? null : S.battery.toFixed(1), alt = S.alt == null ? null : Math.round(S.alt).toLocaleString('en-US');
-  set($('#range'), range); $('#ago').textContent = live ? '' : 'Truck is quiet';
-  const val = {instant: [c.instant, 'mpg'], average: [avg, 'mpg'], battery: [bat, 'V'], driving: [live ? `${Math.floor(c.minutes / 60)}:${String(c.minutes % 60).padStart(2, '0')}` : null, 'h:mm'], alt: [alt, 'ft'], heading: [S.heading, '']};
-  for (const k in val) set($(`[data-v="${k}"]`), ...val[k]);
+  set($('#range'), range); const fuel = obd('fuel'), gear = obd('gear'); $('#ago').textContent = fuel != null ? fuel.toFixed(1) + ' gal' : live ? '' : 'Truck is quiet';
+  $('.gear span').textContent = gear >= 1 && gear <= 5 ? 'Gear ' + gear : '\u00a0'; // the space keeps the layout still. What it reports in park and reverse is not known yet
+  const val = {instant: [c.instant, 'mpg'], average: [avg, 'mpg'], battery: [bat, 'V'], driving: [live ? `${Math.floor(c.minutes / 60)}:${String(c.minutes % 60).padStart(2, '0')}` : null, 'h:mm'], alt: [alt, 'ft'], heading: [S.heading, ''], range: [range, 'mi'],
+    rpm: [whole(obd('rpm')), 'rpm'], trans: [whole(obd('transPan')), '°F'], coolant: [whole(obd('coolant')), '°F']};
+  for (const k in val) $$(`[data-v="${k}"]`).forEach(e => set(e, ...val[k]));
+  $$('.met>div,.vit>div').forEach(e => { const k = $('[data-v]', e).dataset.v; e.classList.toggle('warn', !!(g.hot.trans && k === 'trans' || g.hot.coolant && k === 'coolant')); });
   set($('#s-range'), range, 'mi'); set($('#s-avg'), avg, 'mpg'); set($('#s-bat'), bat, 'V');
-  set($('#r-alt'), alt, 'ft'); set($('#r-head'), S.heading); set($('#r-bat'), bat, 'V'); set($('#r-avg'), avg, 'mpg'); set($('#r-range'), range, 'mi');
+  set($('#r-alt'), alt, 'ft'); set($('#r-head'), S.heading);
   $('#l-can').textContent = [...S.frames.values()].filter(f => f.what === 0x501).length + ' kinds'; $('#l-lines').textContent = s.lines;
+  $('#l-obd').textContent = S.prefs.obd !== '1' ? 'Off' : {connected: S.obd.live ? 'Connected' : 'No readings', connecting: 'Connecting', waiting: 'Truck is off', unpaired: 'Not paired'}[S.obd.state] || 'Not connected';
+  $$('.s-out').forEach(e => e.hidden = obd('outside') == null); set($('#s-outside'), whole(obd('outside')), '°F');
   const time = new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}).replace(/ [AP]M/, ''); clocks.forEach(e => e.textContent = time);
   onVolume(s.volume);
   PLOTS.forEach(([n, , get]) => { const d = S.plots[n], x = get(); d.push(x == null ? null : x); if (d.length > 61) d.shift(); });
@@ -192,5 +207,5 @@ function tick() {
   if (D.onTick) D.onTick();
 }
 JSON.parse(Dash.state()).frames.sort((a, b) => a.at - b.at).forEach(onFrame); // oldest first, so the latest state wins
-radio(); livePlots(); show(); tick(); setInterval(tick, 1000); loadApps();
+layout(); radio(); livePlots(); show(); tick(); setInterval(tick, 1000); loadApps();
 })();

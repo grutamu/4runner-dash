@@ -1,7 +1,7 @@
 # Optional features
 
 Each has a switch under **Settings** (the sliders icon in the bottom bar, then **All settings**). Added in version 0.3 on
-2026-12-29, and 0.4 on 2026-12-30. **None of these has run in the truck yet.**
+2026-12-29, and 0.4 to 0.6 on 2026-12-30. **None of these has run in the truck yet.**
 
 | Feature | Starts | How it works | Check in the truck |
 |---|---|---|---|
@@ -59,6 +59,80 @@ Android asks for two on its own pages, both reached from Settings in the dash:
 4. **Calls**, with a phone on Bluetooth and CarPlay disconnected: dial, answer, hang up, and one missed call. Note the
    call code at the bottom of the Test page at each step.
 
+## Version 0.5: truck data adapter
+
+Reads the truck through a Bluetooth OBD-II adapter. Made for the [OBDLink MX+](vehicle-data.md#which-adapter-obdlink-mx-over-bluetooth);
+others that use classic Bluetooth should work too. **Off** until switched on. Tested only against a pretend adapter.
+
+| Where | What it adds |
+|---|---|
+| Home | Engine speed, transmission temperature and coolant replace drive time, elevation and heading. Gear and gallons too |
+| Live data | Graphs of engine speed, transmission temperature and coolant |
+| Trail, Truck | Transmission temperature and coolant; outside temperature |
+| Service | The truck's odometer, if it is within 300 miles of the mileage entered or none was entered |
+| Grafana | The same readings, if sending is on |
+
+When the adapter is off or silent the screens go back to how they were. A reading that stops is shown as a dash.
+
+**Setting it up**, parked with the engine running:
+
+1. Plug the adapter in and press its button.
+2. Settings, **Truck data adapter**, on. Tap **Bluetooth settings** and pair the adapter there.
+3. Come back. A paired OBDLink is chosen by itself; tap any other brand.
+4. Close Torque, OBDLink or similar apps, here and on your phone. Only one can use the adapter at a time.
+
+**Check in the truck:**
+
+- CarPlay and a phone on Bluetooth both stay connected. If either drops, turn the switch off.
+- Mileage, fuel and engine speed on the Test page agree with the dash gauges.
+- What `gear` says in P, R, N and D. Home shows only 1 to 5 until that is known.
+- Settings says how long the adapter waits before sleeping, and its [light blinks](vehicle-data.md#battery-drain) 20 minutes after parking.
+
+If Android's Bluetooth is off, the dash turns it on once per drive while this switch is on. The log keeps the adapter's first
+raw reply to each request, and all readings every 5 seconds.
+
+## Version 0.6: alerts, codes, tires, fill-ups and drive graphs
+
+All start on, and all but the graphs need the data adapter. Tested against a pretend adapter and replies recorded from
+real 4Runners by [OBDb](https://github.com/OBDb/Toyota-4Runner), not yet in this truck.
+
+| Feature | Where | How it works |
+|---|---|---|
+| Transmission heat alert | Any screen, over CarPlay | Pan temperature at 240 F for 15 s. Adjustable, 200-280 |
+| Engine heat alert | Any screen, over CarPlay | Coolant at 230 F for 10 s. Adjustable, 215-250 |
+| Engine codes | Truck, Service | Reads stored, pending and permanent codes with a plain meaning, and alerts once for a new one. **It cannot clear codes** |
+| Tire pressure | Truck, Tires | Each wheel, once a minute. Alerts at 28 psi for 90 s. Adjustable, 15-45. Turn it off when airing down |
+| Fill-up log | Trips, Fill-ups | See below. Nothing to type |
+| Drive graphs | Trips, tap a drive | Lowest, average, highest and a graph of each reading. Slide along it to read a moment. Speed, battery, elevation and mpg work without the adapter. The last 150 drives are kept, without location |
+
+**Why 240 F.** Toyota's limit was not found. Owners report the truck's own light coming on between
+[270 and 302 F](https://www.toyota-4runner.org/threads/a-t-oil-temperature-light-what-temperature.297126/), 160-170 F on the highway, and up to about
+[235 F](https://www.escapeforum.org/threads/5th-gen-4runner-mods.99703/page-4) towing up a steep climb. 230 F for coolant is a judgment, not a Toyota figure. Adjust both after seeing normal drives.
+
+### Fill-ups without typing
+
+The dash watches the fuel gauge. A rise of 2.5 gallons or more that stays is a fill-up, logged 5 to 15 minutes after driving
+away. Mpg is miles from the truck's odometer divided by how far the gauge fell.
+
+- The gauge cannot see the top of the tank: no recorded 4Runner reads above 21.8 of 23 gallons. So each tank is measured from
+  where the needle starts to fall. "Over 15 gal" means it was filled past what the gauge sees.
+- In a simulation of 200 fill-ups none were missed or imagined. Averages were within 5%, or 8% if the needle is very slow, and
+  a single tank can be 10% off. A real gauge may also be uneven across its range, so compare a few tanks with pump receipts.
+- A splash of under 2.5 gallons is not noticed, and makes that tank look better than it was.
+
+### Check in the truck
+
+- **Tires, first.** Nobody has recorded a proper try on a 2019; the 2018 and 2020 both answer. Drive 10 minutes, then compare with a
+  gauge. "No answer yet" after that means it does not work on this truck.
+- **Which wheel is which.** Let 5 psi out of one tire, or compare all four. If two are the wrong way round, hold one and tap the
+  other. A tire rotation can change this.
+- **Codes.** With no light on, Service should say "No engine codes".
+- **Heat.** Set the transmission alert to 200 F for one drive to see it appear over CarPlay, then put it back.
+
+### Music for someone without CarPlay
+
+Already there from version 0.4: a phone on the radio's Bluetooth shows its song on Home, with previous, play and next. Not tested yet.
+
 ## Reverse
 
 Nothing may cover the backup camera. The radio announces reverse with message `0x9f1c` and through
@@ -77,6 +151,6 @@ Still needed at home: a VictoriaMetrics server, and a Grafana data source pointi
 
 ## Tests
 
-- `app/test/logic.sh`: trips, alerts, sunset, grade and upload rules, on the computer.
+- `app/test/logic.sh`: trips, alerts, sunset, grade, upload rules, the adapter code against a pretend adapter, and fill-ups against a simulated truck, on the computer.
 - `app/test/run.sh`: every switch and button, in desktop Chrome.
 - `app/test/device/run.sh emulator-5580`: the real app on an emulator with a pretend radio, including reverse.

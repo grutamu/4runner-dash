@@ -12,8 +12,12 @@ run crash '?crash#home' --screenshot="$out/crash.png" >/dev/null & pids+=($!)
 run song '?song#home' --screenshot="$out/song.png" >/dev/null & pids+=($!)
 run phone '?calling#phone' --screenshot="$out/phone.png" >/dev/null & pids+=($!)
 run controls '?controls#home' --screenshot="$out/controls.png" >/dev/null & pids+=($!)
+for s in home data trail truck settings test service; do run obd-$s "?obd#$s" --screenshot="$out/obd-$s.png" >/dev/null & pids+=($!); done
+run graph '?obd&graph#trips' --screenshot="$out/graph.png" >/dev/null & pids+=($!)
+run fills '?obd&fills#trips' --screenshot="$out/fills.png" >/dev/null & pids+=($!)
+run pairing '?obd&pairing#settings' --screenshot="$out/pairing.png" >/dev/null & pids+=($!)
 run path '?path#trail' --screenshot="$out/path.png" >/dev/null & pids+=($!)
-VT=60000 run checks '?check#home' --dump-dom > "$tmp/dom" & pids+=($!)
+VT=90000 run checks '?check#home' --dump-dom > "$tmp/dom" & pids+=($!)
 for p in "${pids[@]}"; do wait "$p"; done
 sed -n '/<pre id="checks">/,/<.pre>/p' "$tmp/dom" | sed 's/.*<pre id="checks">//; s/<.pre>.*//'
 grep -q 'ALL PASSED' "$tmp/dom"

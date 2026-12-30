@@ -71,6 +71,25 @@ public class Rules {
         }
     }
 
+    /**
+     * Mileage for the service reminders, given what the truck's odometer request says. It has not been checked against the
+     * dash yet, so it may only fill in a missing mileage or fine-tune one that already agrees.
+     */
+    public static double odometer(double saved, double read) {
+        return !Double.isNaN(read) && read > 0 && (saved <= 0 || Math.abs(read - saved) <= 300) ? read : saved;
+    }
+
+    /**
+     * Which reported tire is at each wheel, from a setting such as "0,1,2,3". The truck goes by sensor, so a tire rotation
+     * can leave it wrong. Anything but each number once falls back to the reported order.
+     */
+    public static int[] tireMap(String s) {
+        int[] out = {0, 1, 2, 3};
+        if (s == null || !s.matches("[0-3](,[0-3]){3}") || s.chars().distinct().count() != 5) return out;
+        for (int i = 0; i < 4; i++) out[i] = s.charAt(i * 2) - '0';
+        return out;
+    }
+
     /** Whether the sun is up, from the standard sunrise equation. Good to a few minutes. */
     public static boolean daylight(long utcMs, double lat, double lon) {
         double r = Math.PI / 180, days = utcMs / 86400000.0 + 2440587.5 - 2451545.0;

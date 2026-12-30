@@ -27,6 +27,7 @@ Items marked **check** are still open.
 | USB host | Supported, and in use by the dongle |
 | Motion sensors | **None.** Android lists an accelerometer and gyroscope as features, but the sensor service reports no sensors |
 | GPS | Listed as a feature; reception not tested |
+| Bluetooth | Not probed. TS10 owners describe two radios, one for phones and one for accessories. **Check**; see [vehicle data](vehicle-data.md#which-adapter-obdlink-mx-over-bluetooth) |
 | Radio apps | Stock `com.tw.radio`, plus NavRadio (`com.navimods.radio` 4.25) and `su.boba.twradioselect` |
 | Home apps | `com.dofun.variety` and `com.autolauncher.motorcar`; no default is set |
 

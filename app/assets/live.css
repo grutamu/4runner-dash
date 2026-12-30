@@ -90,3 +90,29 @@ button.go,.set button.go:not(.sw){background:var(--blue);color:#fff}
 .s-phone #p-answer{background:var(--green);color:#fff}.s-phone #p-hang{background:var(--red);color:#fff}#p-hang .i{transform:rotate(135deg)}
 .dialer{width:680px;flex:none;background:var(--panel);border-left:1px solid var(--line);padding:20px 28px 24px;display:flex;flex-direction:column;gap:12px}
 .dialer .kval{height:76px;line-height:76px;font-size:52px;overflow:hidden;white-space:nowrap;direction:rtl;unicode-bidi:plaintext}.dialer .keys{flex:1;grid-auto-rows:1fr}.dialer .keys button{height:auto;font-size:40px}.dialer .go{background:var(--blue);color:#fff}
+
+/* version 0.5: data adapter */
+[hidden]{display:none!important}
+#obdlist{display:grid;grid-template-columns:1fr 1fr;gap:12px}#obdlist button{padding:0 20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#obdlist .go,.sheet button.go{color:#fff}
+#obdmsg{color:var(--amber)!important;min-height:36px}
+
+/* version 0.6: heat, tires, codes, fill-ups, drive graphs */
+.vit .warn b,.vit .warn span{color:var(--amber)}
+.psi.picked{outline:4px solid var(--blue);outline-offset:8px;border-radius:16px}
+.code b{font-size:32px}.code em{font-style:normal;font-size:26px;color:var(--ink2);flex:none}
+#codes{border-bottom:12px solid transparent}
+.tabs,.chips{display:flex;gap:12px;margin:16px 0}.tabs button,.chips button,.dhead button{height:80px;padding:0 28px;border-radius:18px;background:var(--raised);font-size:28px;font-weight:600;flex:none}
+.tabs .on,.chips .on{background:var(--blue);color:#fff}
+.chips{overflow-x:auto}.chips::-webkit-scrollbar{display:none}
+.trip[data-drive]:active,.cards .tap:active{background:var(--raised)}
+.fill{grid-template-columns:1.6fr 1.3fr 1fr 1fr}
+.dhead{display:flex;align-items:center;gap:24px;margin-top:16px}.dhead b{font-size:36px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.stats span{display:block;font-size:26px;color:var(--ink2);min-height:32px}.stats b{font-size:42px;font-weight:500;white-space:nowrap}.stats small{font-size:26px;color:var(--ink2);font-weight:400}
+.graph{padding:22px 0 0 96px}.plotarea{position:relative;height:290px;touch-action:none}
+.plotarea svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.grid,.limit{position:absolute;left:0;right:0;height:1px;background:var(--line)}.limit{height:2px;background:var(--amber)}
+.tick{position:absolute;right:calc(100% + 14px);transform:translateY(-50%);font-size:26px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.limtext{position:absolute;left:8px;font-size:26px;color:var(--ink2)}
+.cross{position:absolute;top:0;bottom:0;width:2px;background:var(--ink2)}
+.times{display:flex;justify-content:space-between;font-size:26px;color:var(--ink2);margin-top:14px}
+.tip{padding:18px 0 4px}

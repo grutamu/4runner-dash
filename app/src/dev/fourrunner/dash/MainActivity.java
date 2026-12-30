@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
             try {
                 return new JSONObject().put("tw", app.tw.status).put("frames", app.tw.all()).put("car", app.car.status)
                     .put("values", new JSONObject(app.car.snapshot())).put("volume", app.volume.level).put("muted", app.volume.muted).put("bright", app.screen.level()).put("canDim", app.screen.allowed())
-                    .put("call", app.volume.callJson()).put("playing", app.playing.json(app.engine.prefs.on("nowPlaying"))).put("overlay", Overlays.allowed(MainActivity.this)).put("drive", app.engine.json())
+                    .put("call", app.volume.callJson()).put("playing", app.playing.json(app.engine.prefs.on("nowPlaying"))).put("overlay", Overlays.allowed(MainActivity.this)).put("drive", app.engine.json()).put("obd", app.obd.json())
                     .put("log", app.log.file.getName()).put("lines", app.log.lines).toString();
             } catch (org.json.JSONException e) { return "{}"; }
         }
@@ -164,6 +164,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean radioLight(int dir) { return app.volume.call(dir > 0 ? Volume.LIGHT_UP : Volume.LIGHT_DOWN); }
         @JavascriptInterface public boolean wifi() { return start(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
         @JavascriptInterface public boolean androidSettings() { return start(new Intent(Settings.ACTION_SETTINGS)); }
+        /** Devices paired in Android's settings, and Android's own page for pairing one. */
+        @JavascriptInterface public String paired() { return app.obd.paired().toString(); }
+        @JavascriptInterface public boolean bluetooth() { return start(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
         @JavascriptInterface public boolean dial(String number) { return app.volume.dial(number); }
         @JavascriptInterface public boolean answer() { return app.volume.call(Volume.ANSWER); }
         @JavascriptInterface public boolean hangUp() { return app.volume.call(Volume.HANG_UP); }
@@ -185,6 +188,8 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void mark() { app.log.write("mark", "user", ""); }
         @JavascriptInterface public String history() { return app.engine.history(); }
+        /** One drive's graphs, by its start time. */
+        @JavascriptInterface public String graph(String start) { return start != null && start.matches("\\d{1,15}") ? app.engine.graph(Long.parseLong(start)) : "null"; }
         @JavascriptInterface public boolean set(String key, String value) { return app.engine.set(key, value); }
         @JavascriptInterface public String uploadProblem(String url) { String p = dev.fourrunner.dash.core.Rules.uploadProblem(url); return p == null ? "" : p; }
         @JavascriptInterface public void uploadNow() { app.engine.uploader.send(); }

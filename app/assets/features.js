@@ -57,12 +57,19 @@ const ROWS = [
   ['favorites', 'Favorite apps', 'Hold an app in the drawer to pin it, up to 3'],
   ['stations', 'Saved stations', 'Hold a preset to save the station you are on'],
   ['doors', 'Door open display', 'Learns your doors one at a time', () => '<button data-act="doors">Set up</button>'],
+  ['hotTrans', 'Transmission heat alert', 'Needs the data adapter', () => step('transMax', '°F', 5, 200, 280)],
+  ['hotCoolant', 'Engine heat alert', 'Needs the data adapter', () => step('coolantMax', '°F', 5, 215, 250)],
+  ['tireWatch', 'Low tire alert', 'Needs the data adapter. Turn it off when you air down', () => step('tirePsi', 'psi', 1, 15, 45)],
+  ['codes', 'New engine code alert', 'Needs the data adapter. Says what the check-engine light means'],
+  ['fillUps', 'Automatic fill-up log', 'Needs the data adapter. Works out mpg from the fuel gauge'],
+  ['obd', 'Truck data adapter', 'Engine, transmission and fuel readings from a Bluetooth OBD-II adapter', () => '<button data-act="adapter">Adapter</button>'],
   ['upload', 'Send drives to Grafana', 'Over Wi-Fi. Never includes your location', () => '<button data-act="address">Address</button>'],
 ];
+const about = (k, d) => k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : d;
 function settings() {
   const o = S.state && !S.state.overlay ? '<div class="set warn"><div><b>Alerts cannot show over CarPlay yet</b><span>Android needs your permission for that</span></div><button data-act="allow">Allow</button></div>' : '';
-  $('#sets').innerHTML = o + ROWS.map(([k, n, d, more]) => `<div class="set"><div><b>${n}</b><span>${k === 'upload' && on(k) ? esc(S.drive.upload) : d}</span></div>${more && on(k) ? more() : ''}<button class="sw ${on(k) ? 'on' : ''}" role="switch" aria-checked="${on(k)}" aria-label="${n}" data-sw="${k}"><i></i></button></div>`).join('');
-  $$('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; put(k, on(k) ? 0 : 1); apply(); settings(); if (k === 'upload' && on(k) && !P().uploadUrl) address(); });
+  $('#sets').innerHTML = o + ROWS.map(([k, n, d, more]) => `<div class="set"><div><b>${n}</b><span data-about="${k}">${esc(about(k, d))}</span></div>${more && on(k) ? more() : ''}<button class="sw ${on(k) ? 'on' : ''}" role="switch" aria-checked="${on(k)}" aria-label="${n}" data-sw="${k}"><i></i></button></div>`).join('');
+  $$('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; put(k, on(k) ? 0 : 1); apply(); settings(); if (k === 'upload' && on(k) && !P().uploadUrl) address(); if (k === 'obd' && on(k) && !P().obdDevice) adapter(); });
   $$('[data-step]').forEach(b => b.onclick = () => { const [k, by, lo, hi, dp] = b.dataset.step.split(','); put(k, Math.min(+hi, Math.max(+lo, num(k) + +by)).toFixed(+dp)); settings(); });
   $$('[data-act]').forEach(b => b.onclick = () => ACT[b.dataset.act]());
 }
@@ -73,8 +80,29 @@ const ACT = {
   allowPlaying() { Dash.allowPlaying() || toast('This radio has no page for that permission.'); },
   allowBrightness() { Dash.allowBrightness() || toast('This radio has no page for that permission.'); },
   allow() { Dash.allowOverlays() || toast('This radio has no page for that permission.'); },
-  doors, address,
+  doors, address, adapter,
 };
+/* A Bluetooth OBD-II adapter. Android does the pairing; here it is only chosen. */
+function adapterText() {
+  const o = S.obd, n = o.name || 'the adapter';
+  if (o.state === 'connected') return `Connected to ${n}. ` + (o.sleep > 0 ? `It sleeps after ${o.sleep} quiet minutes` : o.sleep === 0 ? 'It is NOT set to sleep, so unplug it when you park' : 'It does not say whether it sleeps, so check its light after parking');
+  return {waiting: 'Waiting for the truck to start', connecting: `Connecting to ${n}…`, unpaired: 'No adapter paired yet. Tap Adapter'}[o.state] || `${o.text}. Trying again`;
+}
+function adapter() {
+  const m = modal('<h2>Truck data adapter</h2><p>With the truck running, press the button on the adapter. Then open Bluetooth settings, pair it, and come back here to choose it.</p><div id="obdlist"></div><p id="obdmsg"></p><div class="row2"><button data-pair>Bluetooth settings</button><button data-no class="go">Done</button></div>');
+  $('[data-pair]', m).onclick = () => Dash.bluetooth() || toast('This radio has no Bluetooth settings page.');
+  $('[data-no]', m).onclick = () => { close(); settings(); };
+  adapters();
+}
+let shownAdapters = '';
+function adapters() {
+  const box = $('#obdlist'); if (!box) return;
+  const raw = Dash.paired(), all = JSON.parse(raw), chosen = P().obdDevice || (all.find(d => d.name.startsWith('OBDLink')) || {}).id, key = raw + chosen;
+  $('#obdmsg').textContent = !all.length ? 'Nothing is paired in Android yet.' : adapterText();
+  if (box.childElementCount && key === shownAdapters) return; shownAdapters = key;
+  box.innerHTML = all.map((d, i) => `<button data-obd="${i}" class="${d.id === chosen ? 'go' : ''}">${esc(d.name)}</button>`).join('');
+  $$('[data-obd]', box).forEach(b => b.onclick = () => { put('obdDevice', all[b.dataset.obd].id); adapters(); });
+}
 function address() {
   const m = modal(`<h2>Where should drives be sent?</h2><p>The address of VictoriaMetrics on your home network, such as http://192.168.1.10:8428</p><input id="url" inputmode="url" autocapitalize="off" spellcheck="false" value="${esc(P().uploadUrl)}"><p id="urlmsg"></p><div class="row2"><button data-no>Cancel</button><button data-yes class="go">Save</button></div>`);
   $('[data-no]', m).onclick = close;
@@ -101,22 +129,82 @@ function learn() {
 /* ---------- trips ---------- */
 const dur = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`;
 const card = (n, v, u) => `<div><span>${n}</span><b class="${v == null ? 'none' : ''}">${v == null ? '–' : esc(v)}${v == null || !u ? '' : ` <small>${u}</small>`}</b></div>`;
+let tab = 'drives', shownDrive = null, signal = 'speed';
+$('.s-trips .pane').insertAdjacentHTML('afterbegin', '<div class="tabs"><button data-tab="drives">Drives</button><button data-tab="fills">Fill-ups</button></div>');
+$('.s-trips .pane').insertAdjacentHTML('beforeend', '<div id="fills"></div><div id="drive"></div>');
+$$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; shownDrive = null; trips(); });
+$$('[data-nav="trips"]').forEach(b => b.addEventListener('click', () => { shownDrive = null; trips(); }));
 function trips() {
+  $$('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('.tabs').hidden = shownDrive !== null; $('#now').hidden = $('#triplist').hidden = shownDrive !== null || tab !== 'drives'; $('#fills').hidden = shownDrive !== null || tab !== 'fills'; $('#drive').hidden = shownDrive === null;
+  if (shownDrive !== null) return drive();
+  if (tab === 'fills') return fills();
   const h = JSON.parse(Dash.history()), t = S.drive.trip, v = (h.volts || []).slice(-30), when = x => new Date(x).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
   $('#now').innerHTML = card(t ? 'This drive' : 'No drive yet', t ? t.miles.toFixed(1) : null, 'mi') + card('Moving', t ? dur(t.moving) : null) + card('Climb', t ? n0(t.climb) : null, 'ft') + card('Voltage at start-up', v.length ? v[v.length - 1].v.toFixed(1) : null, 'V');
   const rows = (h.trips || []).slice().reverse();
   let chart = '';
   if (v.length > 1) { const lo = 11, hi = 15, X = i => i / (v.length - 1) * 1000, Y = q => 70 - (Math.min(hi, Math.max(lo, q)) - lo) / (hi - lo) * 64;
     chart = `<div class="vchart"><span>Voltage at the last ${v.length} start-ups</span><svg viewBox="0 0 1000 76" preserveAspectRatio="none"><path d="M0 ${Y(12.4)}H1000" stroke="var(--line)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${v.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(0) + ' ' + Y(p.v).toFixed(1)).join('')}" fill="none" stroke="var(--blue)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><span class="cap">The line is 12.4 V. Readings taken after the engine starts are higher.</span></div>`; }
-  $('#triplist').innerHTML = chart + (!on('trips') ? '<p class="note pad">The trip log is off. Turn it on under Settings.</p>' : rows.length ? rows.map(r => `<div class="trip"><b>${when(r.start)}</b><span>${r.miles.toFixed(1)} mi</span><span>${dur(r.moving)}</span><span>${r.mpg ? r.mpg + ' mpg' : '–'}</span><span>${n0(r.climb)} ft up</span></div>`).join('') : '<p class="note pad">Drives appear here once they are finished.</p>');
+  $('#triplist').innerHTML = chart + (!on('trips') ? '<p class="note pad">The trip log is off. Turn it on under Settings.</p>' : rows.length ? '<p class="note tip">Tap a drive to see its graphs</p>' + rows.map(r => `<div class="trip" role="button" data-drive="${r.start}"><b>${when(r.start)}</b><span>${r.miles.toFixed(1)} mi</span><span>${dur(r.moving)}</span><span>${r.mpg ? r.mpg + ' mpg' : '–'}</span><span>${n0(r.climb)} ft up</span></div>`).join('') : '<p class="note pad">Drives appear here once they are finished.</p>');
+  $$('[data-drive]').forEach(b => b.onclick = () => { shownDrive = +b.dataset.drive; trips(); $('.s-trips .pane').scrollTop = 0; });
+  const now = $('#now>div'); now.classList.toggle('tap', !!t); now.onclick = () => { if (t) { shownDrive = t.start; trips(); } };
+}
+
+/* One drive: pick a reading, see its lowest, average and highest, and a graph. Slide a finger along it to read a moment. */
+const SIGNALS = [['speed', 'Speed', 'mph', 0, 20], ['trans', 'Trans temp', '°F', 0, 40], ['converter', 'Converter temp', '°F', 0, 40], ['coolant', 'Coolant', '°F', 0, 40], ['rpm', 'Engine', 'rpm', 0, 1000], ['volts', 'Battery', 'V', 1, 2], ['alt', 'Elevation', 'ft', 0, 100], ['mpg', 'Mpg', 'mpg', 0, 10]];
+const LIMIT = {trans: ['hotTrans', 'transMax'], converter: null, coolant: ['hotCoolant', 'coolantMax']};
+const clock = x => new Date(x).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+function drive() {
+  const g = JSON.parse(Dash.graph(String(shownDrive))), live = S.drive.trip && S.drive.trip.start === shownDrive, day = new Date(shownDrive).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
+  const have = g ? SIGNALS.filter(s => g.keys[s[0]]) : [], sel = have.find(s => s[0] === signal) || have[0];
+  $('#drive').innerHTML = `<div class="dhead"><button data-back>Back</button><b>${live ? 'This drive' : day + ', ' + clock(shownDrive)}</b></div>` + (!sel ? '<p class="note pad">No graph was saved for this drive.</p>'
+    : `<div class="chips">${have.map(s => `<button data-signal="${s[0]}" class="${s === sel ? 'on' : ''}">${s[1]}</button>`).join('')}</div><div class="stats"></div><div class="graph"></div>`);
+  $('[data-back]').onclick = () => { shownDrive = null; trips(); };
+  if (!sel) return;
+  $$('[data-signal]').forEach(b => b.onclick = () => { signal = b.dataset.signal; drive(); });
+  const k = g.keys[sel[0]], f = v => v.toLocaleString('en-US', {minimumFractionDigits: sel[3], maximumFractionDigits: sel[3]});
+  $('.stats').innerHTML = [['Lowest', k.min], ['Average', k.avg], ['Highest', k.max]].map(([n, v]) => `<div><span>${n}</span><b>${f(v)} <small>${sel[2]}</small></b></div>`).join('') + '<div class="at"><span></span><b></b></div>';
+  graph($('.graph'), k.d, g.start, g.every, sel, f);
+}
+function graph(box, d, start, every, [key, , unit, , span], f) {
+  const W = 1000, H = 300, known = d.filter(v => v != null); let lo = Math.min(...known), hi = Math.max(...known);
+  const lim = LIMIT[key] && on(LIMIT[key][0]) ? num(LIMIT[key][1]) : null; if (lim && hi > lim - 40) hi = Math.max(hi, lim); // show the alert line once it is close
+  if (hi - lo < span) { const m = (hi + lo) / 2; lo = m - span / 2; hi = m + span / 2; } if (['speed', 'rpm', 'mpg'].includes(key)) lo = 0;
+  const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw)), by = [1, 2, 5, 10].map(x => x * p).find(x => x >= raw); lo = Math.floor(lo / by) * by; hi = Math.ceil(hi / by) * by;
+  const X = i => d.length < 2 ? W : i / (d.length - 1) * W, Y = v => H - (v - lo) / (hi - lo) * H, ticks = []; for (let v = lo; v <= hi + by / 2; v += by) ticks.push(v);
+  let path = '', pen = false; d.forEach((v, i) => { if (v == null) { pen = false; return; } path += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1) + (pen || d[i + 1] != null ? '' : 'h1'); pen = true; });
+  const top = v => (Y(v) / H * 100).toFixed(2) + '%', end = start + d.length * every * 1000;
+  box.innerHTML = `<div class="plotarea">${ticks.map(v => `<i class="grid" style="top:${top(v)}"></i><span class="tick" style="top:${top(v)}">${f(v)}</span>`).join('')}${lim && lim <= hi ? `<i class="limit" style="top:${top(lim)}"></i><span class="limtext" style="top:${top(lim)}">Alert at ${lim}</span>` : ''}
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"><path d="${path}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><i class="cross" hidden></i></div>
+    <div class="times"><span>${clock(start)}</span><span>${clock((start + end) / 2)}</span><span>${clock(end)}</span></div>`;
+  const area = $('.plotarea', box), cross = $('.cross', box), at = $('.at');
+  area.onpointerdown = area.onpointermove = e => { const r = area.getBoundingClientRect(), i = Math.max(0, Math.min(d.length - 1, Math.round((e.clientX - r.left) / r.width * (d.length - 1))));
+    cross.hidden = false; cross.style.left = X(i) / W * 100 + '%'; $('span', at).textContent = 'At ' + clock(start + i * every * 1000); $('b', at).textContent = d[i] == null ? 'No reading' : f(d[i]) + ' ' + unit; };
+}
+
+/* Fill-ups, noticed from the gauge. Nothing here is typed in. */
+function fills() {
+  const all = (JSON.parse(Dash.history()).fills || []).slice().reverse(), told = all.filter(f => f.mpg != null), miles = told.reduce((a, f) => a + f.measured, 0), used = told.reduce((a, f) => a + f.used, 0), one = v => v == null ? null : v.toFixed(1);
+  const left = S.obd.live && S.obd.values.fuel != null ? S.obd.values.fuel : null;
+  $('#fills').innerHTML = `<div class="cards">${card('Measured average', used ? one(miles / used) : null, 'mpg')}${card('This tank so far', one(S.drive.tankMpg), 'mpg')}${card('Truck says', S.can.average == null ? null : S.can.average, 'mpg')}${card('Fuel left', one(left), 'gal')}</div>`
+    + (!on('fillUps') ? '<p class="note pad">The fill-up log is off. Turn it on under Settings.</p>' : !all.length ? `<p class="note pad">${on('obd') ? 'Fill-ups appear here by themselves, a few minutes after you drive away from the pump. The first mpg needs one more fill-up after that.' : 'This needs the data adapter. Turn it on under Settings.'}</p>`
+    : all.map(f => `<div class="trip fill"><b>${new Date(f.t).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})}</b><span>${f.full ? 'over' : 'about'} ${Math.round(f.added)} gal</span><span>${f.miles == null ? '–' : n0(f.miles) + ' mi'}</span><span>${f.mpg == null ? '–' : one(f.mpg) + ' mpg'}</span></div>`).join('') + '<p class="note pad">Measured with the truck\'s own fuel gauge, so one tank can be off by 10%. The average is better. Over means it was filled past what the gauge can see.</p>');
 }
 
 /* ---------- service ---------- */
 const JOBS = [['oil', 'Oil change'], ['tires', 'Tire rotation']];
-function service() {
+function codes() {
+  const c = S.drive.codes, line = (x, tag) => `<div class="set code"><div><b>${esc(x.code)}</b><span>${esc(x.text)}</span></div><em>${tag}${x.first ? ', since ' + new Date(x.first).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : ''}</em></div>`;
+  if (!c) return `<div class="set big"><div><b>Engine codes</b><span>${on('obd') ? 'Not read yet. They are read once the engine is running' : 'Needs the data adapter. Turn it on under Settings'}</span></div></div>`;
+  const kept = c.permanent.filter(p => !c.stored.some(s => s.code === p.code)), n = c.stored.length;
+  return `<div class="set big ${n || c.light ? 'warn' : ''}"><div><b>${n ? n + (n === 1 ? ' engine code' : ' engine codes') : c.light ? 'Check-engine light is on' : 'No engine codes'}</b><span>Read ${new Date(c.t).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})}. Check-engine light is ${c.light == null ? 'not known' : c.light ? 'on' : 'off'}</span></div></div>`
+    + c.stored.map(x => line(x, 'Stored')).join('') + c.pending.filter(p => !c.stored.some(s => s.code === p.code)).map(x => line(x, 'Seen once')).join('') + kept.map(x => line(x, 'Fixed, not yet confirmed')).join('');
+}
+function service() { reminders(); $('#svc').insertAdjacentHTML('afterbegin', `<div id="codes">${codes()}</div>`); }
+function reminders() {
   if (!on('service')) { $('#svc').innerHTML = '<p class="note pad">Service reminders are off. Turn them on under Settings.</p>'; return; }
   const odo = num('odo');
-  $('#svc').innerHTML = `<div class="set big"><div><b>${odo ? n0(odo) + ' mi' : 'Enter your mileage'}</b><span>${odo ? 'Estimated from GPS. Correct it now and then from the dash' : 'Read it from the odometer once, and GPS adds to it'}</span></div><button data-odo class="${odo ? '' : 'go'}">${odo ? 'Correct' : 'Enter'}</button></div>` + (odo ? JOBS.map(([k, n]) => {
+  $('#svc').innerHTML = `<div class="set big"><div><b>${odo ? n0(odo) + ' mi' : 'Enter your mileage'}</b><span>${S.obd.live && Math.abs(S.obd.values.odometer - odo) < 2 ? 'Read from the truck' : odo ? 'Estimated from GPS. Correct it now and then from the dash' : 'Read it from the odometer once, and GPS adds to it'}</span></div><button data-odo class="${odo ? '' : 'go'}">${odo ? 'Correct' : 'Enter'}</button></div>` + (odo ? JOBS.map(([k, n]) => {
     const at = num(k + 'At'), every = num(k + 'Every'), left = at + every - odo, f = Math.min(1, Math.max(0, left / every));
     return `<div class="job"><div class="set"><div><b>${n}</b><span class="${at && left <= 0 ? 'due' : ''}">${!at ? 'Tell me when it was last done' : left > 0 ? n0(left) + ' mi left' : n0(-left) + ' mi overdue'}</span></div>${step(k + 'Every', 'mi', 1000, 1000, 15000)}<button data-last="${k}">Last done at</button><button data-done="${k}" class="go">Done now</button></div>${at ? `<div class="meter"><i style="left:0;width:${f * 100}%;background:var(${left > 0 ? '--blue' : '--amber'})"></i></div>` : ''}</div>`; }).join('') : '');
   $('[data-odo]').onclick = () => keypad('Mileage on the odometer', odo, v => { put('odo', v); service(); });
@@ -148,6 +236,20 @@ function trail() {
   $('#r-span').textContent = pr.length > 1 ? `last ${pr[0][0].toFixed(1)} mi` : on('trail') ? 'graph starts once you move' : '';
 }
 $('.tr .row').insertAdjacentHTML('afterend', '<span id="r-span"></span>');
+
+/* ---------- tires ---------- */
+let swap = null;
+const WHEELS = ['Front left', 'Front right', 'Rear left', 'Rear right'], spots = $$('.psi');
+function tires() {
+  const p = S.drive.tires, low = num('tirePsi'), bad = p.map((v, i) => v != null && v < low ? i : -1).filter(i => i >= 0);
+  spots.forEach((e, i) => { const v = p[i], isLow = bad.includes(i) && on('tireWatch'); set($('b', e), v == null ? null : Math.round(v)); $('small', e).textContent = v == null ? '' : 'psi'; e.classList.toggle('low', isLow); e.classList.toggle('picked', swap === i);
+    $('span', e).textContent = isLow ? 'Low, ' + WHEELS[i].toLowerCase() : WHEELS[i]; });
+  const any = p.some(v => v != null);
+  $('#s-tires').textContent = !S.obd.live ? 'No adapter' : !any ? S.obd.askTires === false ? 'Not supported' : 'No answer yet' : bad.length && on('tireWatch') ? bad.length + ' low' : p.some(v => v == null) ? 'Some missing' : 'OK';
+  $('#s-tires').classList.toggle('due', any && bad.length > 0 && on('tireWatch'));
+}
+spots.forEach((e, i) => press(e, () => { if (swap === null) return; if (swap !== i) { const m = P().tireMap.split(','); [m[i], m[swap]] = [m[swap], m[i]]; put('tireMap', m.join(',')); toast(`Swapped ${WHEELS[swap].toLowerCase()} and ${WHEELS[i].toLowerCase()}`); } swap = null; tires(); },
+  () => { swap = i; tires(); toast('Tap the wheel this reading really belongs to'); }));
 
 /* ---------- favorite apps ---------- */
 $('.dock .out').outerHTML = '<div id="favs"></div>';
@@ -246,14 +348,16 @@ function phone() {
 /* ---------- once a second ---------- */
 function apply() { D.radio(); favs(); }
 $('#night').onclick = () => { if (on('autoNight')) { put('autoNight', 0); toast('Automatic day and night is now off.'); } plain(stage.dataset.screen, root.dataset.theme === 'day' ? 'night' : 'day'); };
-function draw() { const s = stage.dataset.screen; if (s === 'trail') trail(); if (s === 'trips') trips(); if (s === 'service') service(); if (s === 'settings') settings(); if (s === 'phone') phone(); }
+function draw() { const s = stage.dataset.screen; if (s === 'trail') trail(); if (s === 'trips') trips(); if (s === 'service') service(); if (s === 'settings') settings(); if (s === 'phone') phone(); if (s === 'truck') tires(); }
 let counting = false;
 D.onTick = () => {
   const d = S.drive, s = stage.dataset.screen;
   if (on('autoNight') && d.day !== null && (root.dataset.theme === 'day') !== d.day) plain(s, d.day ? 'day' : 'night');
   if (s === 'trail') trail();
   if (s === 'phone') phone();
-  song(); quick();
+  song(); quick(); adapters(); if (s === 'truck') tires(); else swap = null;
+  if (s === 'service' && $('#codes') && $('#codes').dataset.v !== JSON.stringify(d.codes)) { $('#codes').dataset.v = JSON.stringify(d.codes); $('#codes').innerHTML = codes(); }
+  if (s === 'settings') ['obd', 'upload'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
   if (d.autoIn != null) { counting = true; toast(`Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }
   if (learning) learn();
   const named = Object.values(list('doorNames')).some(n => n !== 'Ignore');

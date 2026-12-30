@@ -23,7 +23,7 @@ while the values stay the same, and 16 km/L is not possible for this truck, so t
 
 **Not supplied while parked and idling:** RPM, coolant, transmission temperature, gear, throttle, fuel level,
 odometer, outside temperature. `com.tw.carinfoservice` has a slot for each, but returns -1, or 0 for RPM with
-the engine running. These need an OBD-II adapter. A drive could still reveal messages that are not sent when parked.
+the engine running. These need an [OBD-II adapter](vehicle-data.md#which-adapter-obdlink-mx-over-bluetooth). A drive could still reveal messages that are not sent when parked.
 
 `carinfoservice` does supply battery voltage, measured by the radio.
 
