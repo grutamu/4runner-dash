@@ -5,7 +5,7 @@ public class LogicTest {
     static int failed;
     static void ok(String n, boolean v) { System.out.println((v ? "ok   " : "FAIL ") + n); if (!v) failed++; }
     /** Runs it once a second from one second to another; true if it opened at any point. */
-    static boolean opens(Rules.AutoOpen o, int from, int to, int reverse, boolean front) { boolean hit = false; for (int s = from; s <= to; s++) hit |= o.update(s * 1000L, reverse, front); return hit; }
+    static boolean opens(Rules.AutoOpen o, int from, int to, int reverse, boolean front, boolean phone) { boolean hit = false; for (int s = from; s <= to; s++) hit |= o.update(s * 1000L, reverse, front, phone); return hit; }
     static boolean near(double a, double b, double tol) { return Math.abs(a - b) <= tol; }
 
     public static void main(String[] x) {
@@ -46,15 +46,23 @@ public class LogicTest {
         ok("a brief dip does not alert", !b.update(31_000, true, false));
 
         Rules.AutoOpen o = new Rules.AutoOpen();
-        ok("CarPlay does not open unless armed", !opens(o, 0, 60, 0, true));
-        o.arm(0); ok("CarPlay waits 8 s", !opens(o, 0, 7, 0, true) && o.left(7000) == 1 && o.update(8000, 0, true));
-        ok("CarPlay opens once", !opens(o, 9, 60, 0, true));
-        o.arm(0); ok("never while reverse is unknown", !opens(o, 0, 60, -1, true) && o.left(60_000) == -1);
-        o.arm(0); ok("never in reverse", !opens(o, 0, 60, 1, true)); ok("a full wait after reverse", !opens(o, 61, 68, 0, true) && o.update(69_000, 0, true));
-        o.arm(0); opens(o, 0, 7, 0, true); o.update(7500, 1, true); ok("a moment of reverse restarts the wait", !opens(o, 8, 15, 0, true) && o.update(16_000, 0, true));
-        o.arm(0); ok("never while the camera or another screen is in front", !opens(o, 0, 60, 0, false));
-        o.arm(0); opens(o, 0, 5, 0, true); o.cancel(); ok("a touch cancels it", !opens(o, 6, 60, 0, true));
-        o.arm(0); ok("gives up after 3 minutes", !opens(o, 0, 180, 1, true) && !opens(o, 181, 260, 0, true));
+        ok("CarPlay does not open unless armed", !opens(o, 0, 60, 0, true, true));
+        o.arm(); ok("CarPlay never opens without a phone", !opens(o, 0, 7200, 0, true, false) && o.left(7_200_000) == -1);
+        ok("a phone that connects later gets a 4 s notice", !opens(o, 7201, 7204, 0, true, true) && o.left(7_204_000) == 1 && o.update(7_205_000, 0, true, true));
+        ok("CarPlay opens once", !opens(o, 7206, 7300, 0, true, true) && !opens(o, 7301, 7310, 0, true, false) && !opens(o, 7311, 7400, 0, true, true));
+        o.arm(); ok("a phone already connected waits 8 s", !opens(o, 0, 7, 0, true, true) && o.left(7000) == 1 && o.update(8000, 0, true, true));
+        o.arm(); ok("AutoKit is left alone until 8 s clear", !opens(o, 0, 7, 0, true, false) && !o.clear(7000) && !o.update(8000, 0, true, false) && o.clear(8000));
+        o.update(9000, 1, true, false); ok("and again after reverse", !o.clear(9000) && !opens(o, 10, 17, 0, true, false) && !o.clear(17_000) && !o.update(18_000, 0, true, false) && o.clear(18_000));
+        o.arm(); ok("never while reverse is unknown", !opens(o, 0, 60, -1, true, true) && o.left(60_000) == -1 && !o.clear(60_000));
+        o.arm(); ok("never in reverse", !opens(o, 0, 600, 1, true, true)); ok("a full wait after reverse", !opens(o, 601, 608, 0, true, true) && o.update(609_000, 0, true, true));
+        o.arm(); opens(o, 0, 7, 0, true, true); o.update(7500, 1, true, true); ok("a moment of reverse restarts the wait", !opens(o, 8, 15, 0, true, true) && o.update(16_000, 0, true, true));
+        o.arm(); ok("never while the camera is in front", !opens(o, 0, 60, 1, false, true) && !opens(o, 61, 68, 0, true, true) && o.update(69_000, 0, true, true));
+        o.arm(); ok("nor while it lingers after reverse", !opens(o, 0, 60, 1, false, true) && !opens(o, 61, 70, 0, false, true) && !opens(o, 71, 78, 0, true, true) && o.update(79_000, 0, true, true));
+        o.arm(); ok("half a minute in another app cancels it", !opens(o, 0, 30, 0, false, true) && !opens(o, 31, 90, 0, true, true));
+        o.arm(); opens(o, 0, 5, 0, true, true); o.touch(); ok("a touch during the countdown cancels it", !opens(o, 6, 60, 0, true, true));
+        o.arm(); opens(o, 0, 20, 0, true, false); o.touch(); ok("a touch before a phone connects does not", !opens(o, 21, 24, 0, true, true) && o.update(25_000, 0, true, true));
+        o.arm(); opens(o, 0, 20, 0, true, false); opens(o, 21, 23, 0, true, true); o.update(24_000, 0, true, false); ok("a phone that drops out starts over", o.left(24_000) == -1 && !opens(o, 25, 28, 0, true, true) && o.update(29_000, 0, true, true));
+        o.arm(); opens(o, 0, 20, 0, true, false); o.cancel(); ok("opening CarPlay by hand cancels it", !opens(o, 21, 90, 0, true, true));
         ok("brightness limits", Rules.brightness(0) == 13 && Rules.brightness(100) == 255 && Rules.brightness(50) == 128);
         ok("dialable numbers", Rules.dialable("+15550100") && Rules.dialable("*67") && !Rules.dialable("") && !Rules.dialable("555;1") && !Rules.dialable(null));
 

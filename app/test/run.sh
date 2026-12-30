@@ -10,6 +10,8 @@ pids=(); for s in home radio apps test truck trail data trips service settings; 
 run quiet '?quiet#home' --screenshot="$out/quiet.png" >/dev/null & pids+=($!)
 run crash '?crash#home' --screenshot="$out/crash.png" >/dev/null & pids+=($!)
 run song '?song#home' --screenshot="$out/song.png" >/dev/null & pids+=($!)
+run noaccess '?noaccess#home' --screenshot="$out/noaccess.png" >/dev/null & pids+=($!)
+run tuner '?tuner#home' --screenshot="$out/tuner.png" >/dev/null & pids+=($!)
 run phone '?calling#phone' --screenshot="$out/phone.png" >/dev/null & pids+=($!)
 run update '?update#home' --screenshot="$out/update.png" >/dev/null & pids+=($!)
 run controls '?controls#home' --screenshot="$out/controls.png" >/dev/null & pids+=($!)

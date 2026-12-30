@@ -22,22 +22,41 @@ Each has a switch under **Settings** (the sliders icon in the bottom bar, then *
 
 | Feature | Starts | How it works |
 |---|---|---|
-| Start in CarPlay | **Off** until tested | Opens CarPlay once per start-up, after the radio has said "not in reverse" for 8 seconds without a break and the dash is in front. A touch cancels it. It does not know whether a phone is connected |
+| Start in CarPlay | **Off** until tested | Opens CarPlay once per start-up, when a phone connects to it. Without a phone it never opens. [How](#start-in-carplay) |
 | Quick controls | Always | The sliders icon: brightness, volume, mute, colors, screen off, Wi-Fi |
 | Day and night brightness | On | Remembers the level you set by day and by night, and switches at sunrise and sunset |
-| Now playing | On | The tuner when it is the source, otherwise the song another app or Bluetooth phone reports |
+| Now playing | On | Home shows the tuner only while it is the source, otherwise the song another app or Bluetooth phone reports. See [below](#home-shows-what-is-playing) |
 | Phone | Always | Keypad, answer and hang up for a phone on Bluetooth. Pairing and contacts still open the stock app |
 
 **Not finished:**
 
-- *CarPlay song names.* They show only if AutoKit gives them to Android, which is unknown. AutoKit also contains an
-  interface for other apps with listeners for songs, calls and connection (`cn.manstep.phonemirrorBox.sdk`, seen in a
-  [public scan](https://hybrid-analysis.com/sample/8804809a167e3fac8c893616373f561be09e7fa45903a8b7669d8134b42d1356/6786b5e0735f6133b10a5089)
-  of a slightly newer version). How to call it is not published.
+- *CarPlay song names.* They show only if AutoKit gives them to Android, which is unknown. If it does not, the service that
+  Start in CarPlay asks (below) also offers songs and calls (its requests 4 and 5). Not built.
 - *A pop-up for incoming calls.* The radio reports calls with a code whose meaning is not published. The app records the
   code, never the name or number.
 
 `scripts/pull-radio-apps.sh <head unit IP>:5555` copies the apps that answer both. Run it while CarPlay plays a song.
+
+### Start in CarPlay
+
+AutoKit, the CarPlay app, has a service that other apps may use. The dash connects to it, which also starts AutoKit in the
+background without its window, and asks once a second for its state: 0 nothing, 2 dongle, 4 phone connected.
+
+- It opens CarPlay when the state is 4, after a 4 second notice on screen. A touch during the notice cancels it.
+- It first needs 8 seconds of "not in reverse" without a break, with the dash in front. Until then the dash does not even
+  connect to AutoKit, and it lets go as soon as reverse is selected.
+- Opening CarPlay by hand, or 30 seconds in another app, cancels it until the next start-up.
+- No answer, or an unexpected one, counts as no phone. Settings shows what AutoKit last said.
+
+**Not tried in the truck.** The service was read from a [published copy of AutoKit 2025.03.19](https://github.com/lvalen91/CPC200-CCPA_resources/tree/main/carlinkit/autokit/original).
+The truck has 2024.04.29. Three things decide whether it works there:
+
+1. Whether 2024.04.29 has the same service with the same numbers.
+2. Whether AutoKit may use the dongle while its window is closed. It only asks for that permission when its window is open.
+   Android gives it without asking to the app chosen for the dongle, which the [camera fix](head-unit.md#carplay-covering-the-backup-camera) makes the dash.
+3. Whether AutoKit opens its own window when it finds the dongle. 2024.04.29 was seen doing that; in 2025.03.19 that setting is off by default.
+
+`scripts/pull-radio-apps.sh` collects what is needed to answer all three.
 
 ### Permissions
 
@@ -49,10 +68,13 @@ Android asks for two on its own pages, both reached from Settings in the dash:
 
 ### Test in the truck, parked, foot on the brake
 
-1. **Camera first.** Finish the [version 0.2 camera test](head-unit.md#carplay-covering-the-backup-camera), then turn on
-   Start in CarPlay. Restart and select reverse at once, hold 30 seconds: the camera must stay. Shift to Park: CarPlay
-   opens about 8 seconds later. Restart again and select reverse **just as CarPlay is opening**, several times. That is
-   the one moment the app cannot guard. If the camera is ever covered, turn the switch off.
+1. **Camera first.** Finish the [version 0.2 camera test](head-unit.md#carplay-covering-the-backup-camera). Leave AutoKit's own
+   "Automatic Start" off, then turn on Start in CarPlay here.
+   - *Phone off:* restart and wait two minutes. CarPlay must not open. Settings should say "Ready".
+   - *Phone on:* restart. A notice appears once the phone connects, then CarPlay opens.
+   - *Reverse:* restart, select reverse at once and hold 30 seconds: the camera must stay. Then select reverse **during the
+     notice**, and **just as CarPlay is opening**, several times. That last moment is the one the app cannot guard.
+     If the camera is ever covered, turn the switch off.
 2. **Screen off.** Touch the screen to wake it. Until a touch has worked once, it comes back by itself after 15 seconds.
    Then turn it off and select reverse: the camera must appear.
 3. **Brightness.** If the slider does nothing, try Radio dimmer and Radio brighter on the Test page.
@@ -66,7 +88,7 @@ others that use classic Bluetooth should work too. **Off** until switched on. Te
 
 | Where | What it adds |
 |---|---|
-| Home | Engine speed, transmission temperature and coolant replace drive time, elevation and heading. Gear and gallons too |
+| Home | Engine speed, transmission temperature and coolant replace drive time, elevation and heading. Shifter position or gear, and gallons too |
 | Right now | Mpg at this moment, worked out from road speed and the air going into the engine. **An estimate, and a dash without the adapter**: the CAN box only sends 0. Coasting reads up to 99, which also lifts the average on a drive's mpg graph |
 | Live data | Graphs of engine speed, transmission temperature and coolant |
 | Trail, Truck | Transmission temperature and coolant; outside temperature |
@@ -86,8 +108,9 @@ When the adapter is off or silent the screens go back to how they were. A readin
 
 - CarPlay and a phone on Bluetooth both stay connected. If either drops, turn the switch off.
 - Mileage, fuel and engine speed on the Test page agree with the dash gauges.
+- Home says Park, Reverse, Neutral and a gear as you shift, foot on the brake. `gear` alone says 1 in Park (seen in this truck), so the
+  dash also asks where the shifter is. If the truck does not answer that, Home shows a gear only above 2 mph.
 - "Right now" is believable at a steady speed. If it stays a dash, the truck does not answer the airflow request (`air` on the Test page).
-- What `gear` says in P, R, N and D. Home shows only 1 to 5 until that is known.
 - Settings says how long the adapter waits before sleeping, and its [light blinks](vehicle-data.md#battery-drain) 20 minutes after parking.
 
 If Android's Bluetooth is off, the dash turns it on once per drive while this switch is on. The log keeps the adapter's first
@@ -150,6 +173,23 @@ and checks it against its published checksum. Nothing about the truck is sent.
 **Check in the truck:** the dash comes back as the home screen after an update, and the dongle still does not open CarPlay by itself.
 
 How a change becomes a release: [the ship-change skill](../.claude/skills/ship-change/SKILL.md).
+
+## Home shows what is playing
+
+Not yet installed or tested in the truck. Before this, Home fell back to the FM panel whenever no other app reported a song.
+Now the upper right of Home shows:
+
+| When | Home shows |
+|---|---|
+| The tuner is the source | Station, seek and presets, as before |
+| Another app or a Bluetooth phone reports a song | Song, artist, previous, play and next |
+| Something is playing but no app says what | "Audio is playing", and **Allow song names** if notification access is off |
+| Nothing is playing | "Nothing playing" |
+
+To start FM, use the Radio screen. With the **Now playing** switch off, Home always shows the radio.
+
+**Check in the truck:** play music in CarPlay, go Home, and tap **Allow song names** if it is there. If Home then still says
+"Audio is playing", AutoKit does not share song names with Android, and its own interface (see version 0.4) is the next thing to try.
 
 ## Reverse
 

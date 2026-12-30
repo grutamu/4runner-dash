@@ -4,6 +4,7 @@ import android.location.Location;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.AtomicFile;
 import android.util.Log;
 import dev.fourrunner.dash.core.Rules;
@@ -80,11 +81,13 @@ class Engine {
         truck = new Truck(this, c.obd, prefs);
         loadPath();
         resumeTrip();
-        autoOpen.arm(System.currentTimeMillis());
+        autoOpen.arm();
         ui.postDelayed(tick, 1000);
     }
     /** The driver touched the dash, so leave them where they are. */
-    synchronized void stay() { autoOpen.cancel(); }
+    synchronized void stay() { autoOpen.touch(); }
+    /** CarPlay was opened, by hand or by itself, so it must not open again until the next start-up. */
+    synchronized void carplayOpened() { autoOpen.cancel(); }
 
     /* ---------- inputs ---------- */
 
@@ -100,7 +103,7 @@ class Engine {
         if (f.id == 0x24 && b.length >= 2) {
             doors = b[0];
             int now = b[1] & 3; // seen on the truck: 3 running, 0 with the key off
-            if (now != 0 && ignition == 0) { voltsDue = true; autoOpen.arm(System.currentTimeMillis()); }
+            if (now != 0 && ignition == 0) { voltsDue = true; autoOpen.arm(); }
             ignition = now;
         }
     }
@@ -114,7 +117,7 @@ class Engine {
 
     synchronized void setReverse(int v) {
         reverse = v == 0 ? 0 : 1;
-        if (reverse == 1) { overlays.clearForCamera(); ctx.screen.on(); } // at once, not on the next tick
+        if (reverse == 1) { overlays.clearForCamera(); ctx.screen.on(); ctx.carplay.want(false); } // at once, not on the next tick
         else if (waiting != null) { String[] w = waiting; waiting = null; alert(w[0], w[1]); }
     }
 
@@ -192,7 +195,9 @@ class Engine {
         truck.step(now);
         if (!serviceChecked && now - began > 60_000) { serviceChecked = true; checkService(); }
 
-        if (autoOpen.update(now, reverse, openCarplay != null) && prefs.on("autoCarplay")) openCarplay.run();
+        long up = SystemClock.elapsedRealtime(); // the radio corrects its date after starting, which would upset a countdown
+        if (autoOpen.update(up, reverse, openCarplay != null, ctx.carplay.phone()) && prefs.on("autoCarplay")) openCarplay.run();
+        ctx.carplay.want(prefs.on("autoCarplay") && autoOpen.clear(up));
         ctx.screen.tick(now, prefs.on("touchWakes"));
         if (!Double.isNaN(lat)) {
             Boolean day = Rules.daylight(now, lat, lon);
@@ -352,7 +357,7 @@ class Engine {
             .put("volts", num(volts)).put("mpgNow", num(instant)).put("ignition", ignition).put("reverse", reverse).put("doorBits", doors).put("doors", open)
             .put("day", Double.isNaN(lat) ? JSONObject.NULL : (Object) Rules.daylight(System.currentTimeMillis(), lat, lon))
             .put("trip", trip == null ? JSONObject.NULL : summary(trip)).put("profile", prof).put("path", prefs.on("path") ? pathJson() : JSONObject.NULL)
-            .put("autoIn", prefs.on("autoCarplay") && autoOpen.left(System.currentTimeMillis()) >= 0 ? (Object) autoOpen.left(System.currentTimeMillis()) : JSONObject.NULL)
+            .put("autoIn", prefs.on("autoCarplay") && autoOpen.left(SystemClock.elapsedRealtime()) >= 0 ? (Object) autoOpen.left(SystemClock.elapsedRealtime()) : JSONObject.NULL)
             .put("upload", uploader.status()).put("prefs", prefs.json());
         truck.json(out);
         return out;

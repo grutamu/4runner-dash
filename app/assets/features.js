@@ -43,8 +43,8 @@ function keypad(title, start, done) { let v = start ? String(Math.round(start)) 
 const CORNERS = {br: 'Bottom right', bl: 'Bottom left', tr: 'Top right', tl: 'Top left'};
 const step = (k, unit, by, lo, hi, dp = 0) => `<span class="step"><button data-step="${k},${-by},${lo},${hi},${dp}" aria-label="Less">−</button><b>${num(k).toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})} ${unit}</b><button data-step="${k},${by},${lo},${hi},${dp}" aria-label="More">+</button></span>`;
 const ROWS = [
-  ['autoCarplay', 'Start in CarPlay', 'Opens 8 seconds after start-up, never in reverse. Touch the screen to stay here'],
-  ['nowPlaying', 'Now playing', 'Shows the song from other apps on the home screen', () => S.state && S.state.playing.allowed ? '' : '<button data-act="allowPlaying">Allow</button>'],
+  ['autoCarplay', 'Start in CarPlay', 'Opens when a phone connects to CarPlay. Never without one, and never in reverse'],
+  ['nowPlaying', 'Now playing', 'Home shows the song from other apps, and the radio only while it plays', () => S.state && S.state.playing.allowed ? '' : '<button data-act="allowPlaying">Allow</button>'],
   ['autoDim', 'Day and night brightness', 'Remembers one level for day and one for night', () => S.state && S.state.canDim ? '' : '<button data-act="allowBrightness">Allow</button>'],
   ['readout', 'Readout over CarPlay', 'Speed, battery and elevation. Hides in reverse', () => `<button data-act="corner">${CORNERS[P().readoutCorner]}</button>`],
   ['battery', 'Battery watch', 'Warns if voltage is low while driving', () => step('lowVolts', 'V', 0.1, 12, 13.4, 1)],
@@ -66,7 +66,7 @@ const ROWS = [
   ['upload', 'Send drives to Grafana', 'Over Wi-Fi. Never includes your location', () => '<button data-act="address">Address</button>'],
   ['updates', 'Automatic updates', 'Gets new versions from GitHub and asks before installing', () => S.state && S.state.update.ready ? '<button data-act="install" class="go">Install</button>' : '<button data-act="check">Check now</button>'],
 ];
-const about = (k, d) => k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
+const about = (k, d) => k === 'autoCarplay' && on(k) ? carplayText() : k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
 function settings() {
   const o = S.state && !S.state.overlay ? '<div class="set warn"><div><b>Alerts cannot show over CarPlay yet</b><span>Android needs your permission for that</span></div><button data-act="allow">Allow</button></div>' : '';
   $('#sets').innerHTML = o + ROWS.map(([k, n, d, more]) => `<div class="set"><div><b>${n}</b><span data-about="${k}">${esc(about(k, d))}</span></div>${more && on(k) ? more() : ''}<button class="sw ${on(k) ? 'on' : ''}" role="switch" aria-checked="${on(k)}" aria-label="${n}" data-sw="${k}"><i></i></button></div>`).join('');
@@ -94,6 +94,9 @@ function offer() {
   $('[data-no]', m).onclick = () => { close(); toast('It is under Settings when you want it.'); }; $('[data-yes]', m).onclick = () => { close(); ACT.install(); };
 }
 let wasReady = false;
+/* What AutoKit, the CarPlay app, says about itself. The dash asks only while this is switched on and the truck is not in reverse. */
+function carplayText() { return {phone: 'A phone is connected to CarPlay', dongle: 'Ready. Opens when a phone connects to CarPlay', idle: 'AutoKit is not using the CarPlay dongle. Open CarPlay once and allow it',
+  refused: 'AutoKit on this radio does not answer, so CarPlay will not open by itself'}[S.state && S.state.carplay] || 'Checking the CarPlay app…'; }
 /* A Bluetooth OBD-II adapter. Android does the pairing; here it is only chosen. */
 function adapterText() {
   const o = S.obd, n = o.name || 'the adapter';
@@ -329,15 +332,19 @@ function quick() {
   $$('[data-look]').forEach(e => e.classList.toggle('go', e.dataset.look === look));
 }
 
-/* ---------- now playing: the tuner when it is the source, otherwise whatever another app reports ---------- */
-$('.fm .nm').insertAdjacentHTML('afterend', '<div class="song"><b></b><span></span></div><div class="seek song-keys"><button data-media="prev" aria-label="Previous">' + icon('prev') + '</button><button data-media="play" class="play2"></button><button data-media="next" aria-label="Next">' + icon('next') + '</button></div>');
+/* ---------- now playing: the tuner only while it is the source, otherwise whatever another app reports ---------- */
+$('.fm .nm').insertAdjacentHTML('afterend', '<div class="song"><b></b><span></span><button class="names">Allow song names</button></div><div class="seek song-keys"><button data-media="prev" aria-label="Previous">' + icon('prev') + '</button><button data-media="play" class="play2"></button><button data-media="next" aria-label="Next">' + icon('next') + '</button></div>');
 $$('[data-media]').forEach(b => b.onclick = () => Dash.media(b.dataset.media) || toast('That app did not answer.'));
+$('.names').onclick = () => ACT.allowPlaying();
 function song() {
-  const p = S.state.playing, show = on('nowPlaying') && S.source !== 1 && (p.playing || !!p.title), box = $('.fm');
+  const p = S.state.playing, show = on('nowPlaying') && S.source !== 1, box = $('.fm');
   if (box.classList.contains('other') && !show) { box.classList.remove('other'); D.radio(); }
   if (!show) return;
-  box.classList.add('other'); $('.fm .hd span').textContent = p.app;
-  $('.song b').textContent = p.title || 'Playing'; $('.song span').textContent = p.artist || (p.title ? '' : 'This app does not share the song');
+  const known = p.playing || !!p.title; // an app says what it plays. p.audio only means that some app is making sound
+  box.classList.add('other'); $('.fm .hd span').textContent = known ? p.app : 'Now playing';
+  $('.song b').textContent = p.title || (known ? 'Playing' : p.audio ? 'Audio is playing' : 'Nothing playing');
+  $('.song span').textContent = p.artist || (p.title ? '' : !known && !p.audio ? '' : known || p.allowed ? 'Song name not shared' : 'Song names are off');
+  $('.names').hidden = p.allowed || known; $('.song-keys').hidden = !known;
   const k = $('.play2'), was = String(p.playing); if (k.dataset.on !== was) { k.dataset.on = was; k.innerHTML = p.playing ? icon('pause') : D.PLAY; k.setAttribute('aria-label', p.playing ? 'Pause' : 'Play'); }
 }
 
@@ -369,10 +376,10 @@ D.onTick = () => {
   if (s === 'phone') phone();
   song(); quick(); adapters(); if (s === 'truck') tires(); else swap = null;
   if (s === 'service' && $('#codes') && $('#codes').dataset.v !== JSON.stringify(d.codes)) { $('#codes').dataset.v = JSON.stringify(d.codes); $('#codes').innerHTML = codes(); }
-  if (s === 'settings') ['obd', 'upload', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
+  if (s === 'settings') ['autoCarplay', 'obd', 'upload', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
   if (S.state.update.ready !== wasReady) { wasReady = S.state.update.ready; if (s === 'settings') settings(); }
   offer();
-  if (d.autoIn != null) { counting = true; toast(`Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }
+  if (d.autoIn != null) { counting = true; toast(`Phone connected. Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }
   if (learning) learn();
   const named = Object.values(list('doorNames')).some(n => n !== 'Ignore');
   $('#s-doors').textContent = !on('doors') ? 'Off' : !named ? 'Not set up' : d.doors.length ? d.doors.map(x => x.replace(' door', '')).join(', ') + ' open' : 'All closed';

@@ -27,6 +27,15 @@ the engine running. These need an [OBD-II adapter](vehicle-data.md#which-adapter
 
 `carinfoservice` does supply battery voltage, measured by the radio.
 
+**Turn signals: not known.** `carinfoservice` has slots for `leftSignal`, `rightSignal` and `hazards`, and the app already reads and
+logs them, but nobody has watched them with a signal on. To check: ignition on, open the Test page, and try left, right and hazards for 10
+seconds each. Watch those three under Vehicle service, and 0x24 on the left, which carries body switches.
+
+- If one changes, arrows on Home are a small job. The app reads this service once a second, so the arrows would blink on their own timer.
+- If nothing changes, the OBD-II adapter is the other route, and a long shot. [OBDb](https://github.com/OBDb/Toyota-4Runner) lists no turn signal
+  request for the 4Runner. Other Toyotas broadcast it as CAN message [0x614](https://github.com/commaai/opendbc/blob/master/opendbc/dbc/generator/toyota/_toyota_2017.dbc),
+  but whether this truck does, and whether it reaches the OBD port, is unknown. Listening for it would also interrupt the other readings.
+
 ## Tuner
 
 | Message | Meaning |

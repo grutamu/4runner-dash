@@ -19,7 +19,8 @@ Some answers are standard on every car. Others are Toyota-specific, and the
 | Speed, RPM, coolant, throttle, engine load, intake air, fuel trims | Standard OBD-II | High |
 | Fault codes and check-engine status | Standard OBD-II | High |
 | Transmission temp, pan and converter | Toyota request `2182` to `7E0` | High, widely used by owners |
-| Current gear, converter lock-up | Toyota `2185` to `7E0` | Good |
+| Current gear, converter lock-up | Toyota `2185` to `7E0` | Good, but it says 1 in Park |
+| Shifter in P, R, N or D | Toyota `2125` to `7E0` | Likely. The same bits in every recording from 2013 to 2023; none is from a 2019 |
 | Odometer | Toyota `2128` to `7E0` | Good |
 | Fuel in gallons | Toyota `2129` to `7C0` | Good |
 | Yaw, lateral and forward g, steering angle | Toyota `2147` to `7B0` | Good |

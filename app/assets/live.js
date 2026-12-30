@@ -177,6 +177,13 @@ function test(s) {
   $('#t-log').textContent = `Bluetooth ${s.call.bt}, call code ${s.call.status}, brightness ${s.bright}%. ${s.lines} changes saved to ${s.log}`;
 }
 
+/* The transmission says first gear in Park too, so without the shifter's position a gear only counts while moving. */
+function shifted(reverse, shifter, gear, mph) {
+  if (reverse === 1) return 'Reverse';
+  if (shifter) return ['Park', 'Reverse', 'Neutral', gear || 'Drive'][shifter - 1];
+  return mph > 2 ? gear : '';
+}
+
 /* ---------- once a second ---------- */
 function tick() {
   if (failed) return;
@@ -188,7 +195,7 @@ function tick() {
   set($('.speed b'), S.speed == null ? null : Math.round(S.speed)); $('.speed span').textContent = 'mph, GPS';
   const range = live && c.range !== 0xffff ? c.range : null, avg = c.average, bat = S.battery == null ? null : S.battery.toFixed(1), alt = S.alt == null ? null : Math.round(S.alt).toLocaleString('en-US');
   set($('#range'), range); const fuel = obd('fuel'), gear = obd('gear'); $('#ago').textContent = fuel != null ? fuel.toFixed(1) + ' gal' : live ? '' : 'Truck is quiet';
-  $('.gear span').textContent = gear >= 1 && gear <= 5 ? 'Gear ' + gear : '\u00a0'; // the space keeps the layout still. What it reports in park and reverse is not known yet
+  $('.gear span').textContent = shifted(g.reverse, obd('shifter'), gear >= 1 && gear <= 5 ? 'Gear ' + gear : '', obd('speed')) || '\u00a0'; // the space keeps the layout still
   // Counted from the first movement to the latest GPS fix. No drive yet is 0:00, unless GPS is silent too.
   const min = g.trip ? Math.max(0, Math.floor((g.trip.end - g.trip.start) / 60000)) : g.speed == null ? null : 0;
   const val = {instant: [g.mpgNow == null ? null : g.mpgNow.toFixed(1), 'mpg'], average: [avg, 'mpg'], battery: [bat, 'V'], driving: [min == null ? null : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`, 'h:mm'], alt: [alt, 'ft'], heading: [S.heading, ''], range: [range, 'mi'],
