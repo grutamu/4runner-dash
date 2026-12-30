@@ -43,7 +43,7 @@ function keypad(title, start, done) { let v = start ? String(Math.round(start)) 
 const CORNERS = {br: 'Bottom right', bl: 'Bottom left', tr: 'Top right', tl: 'Top left'};
 const step = (k, unit, by, lo, hi, dp = 0) => `<span class="step"><button data-step="${k},${-by},${lo},${hi},${dp}" aria-label="Less">−</button><b>${num(k).toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})} ${unit}</b><button data-step="${k},${by},${lo},${hi},${dp}" aria-label="More">+</button></span>`;
 const ROWS = [
-  ['autoCarplay', 'Start in CarPlay', 'Opens 8 seconds after start-up, never in reverse. Touch the screen to stay here'],
+  ['autoCarplay', 'Start in CarPlay', 'Opens when a phone connects to CarPlay. Never without one, and never in reverse'],
   ['nowPlaying', 'Now playing', 'Home shows the song from other apps, and the radio only while it plays', () => S.state && S.state.playing.allowed ? '' : '<button data-act="allowPlaying">Allow</button>'],
   ['autoDim', 'Day and night brightness', 'Remembers one level for day and one for night', () => S.state && S.state.canDim ? '' : '<button data-act="allowBrightness">Allow</button>'],
   ['readout', 'Readout over CarPlay', 'Speed, battery and elevation. Hides in reverse', () => `<button data-act="corner">${CORNERS[P().readoutCorner]}</button>`],
@@ -66,7 +66,7 @@ const ROWS = [
   ['upload', 'Send drives to Grafana', 'Over Wi-Fi. Never includes your location', () => '<button data-act="address">Address</button>'],
   ['updates', 'Automatic updates', 'Gets new versions from GitHub and asks before installing', () => S.state && S.state.update.ready ? '<button data-act="install" class="go">Install</button>' : '<button data-act="check">Check now</button>'],
 ];
-const about = (k, d) => k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
+const about = (k, d) => k === 'autoCarplay' && on(k) ? carplayText() : k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
 function settings() {
   const o = S.state && !S.state.overlay ? '<div class="set warn"><div><b>Alerts cannot show over CarPlay yet</b><span>Android needs your permission for that</span></div><button data-act="allow">Allow</button></div>' : '';
   $('#sets').innerHTML = o + ROWS.map(([k, n, d, more]) => `<div class="set"><div><b>${n}</b><span data-about="${k}">${esc(about(k, d))}</span></div>${more && on(k) ? more() : ''}<button class="sw ${on(k) ? 'on' : ''}" role="switch" aria-checked="${on(k)}" aria-label="${n}" data-sw="${k}"><i></i></button></div>`).join('');
@@ -94,6 +94,9 @@ function offer() {
   $('[data-no]', m).onclick = () => { close(); toast('It is under Settings when you want it.'); }; $('[data-yes]', m).onclick = () => { close(); ACT.install(); };
 }
 let wasReady = false;
+/* What AutoKit, the CarPlay app, says about itself. The dash asks only while this is switched on and the truck is not in reverse. */
+function carplayText() { return {phone: 'A phone is connected to CarPlay', dongle: 'Ready. Opens when a phone connects to CarPlay', idle: 'AutoKit is not using the CarPlay dongle. Open CarPlay once and allow it',
+  refused: 'AutoKit on this radio does not answer, so CarPlay will not open by itself'}[S.state && S.state.carplay] || 'Checking the CarPlay app…'; }
 /* A Bluetooth OBD-II adapter. Android does the pairing; here it is only chosen. */
 function adapterText() {
   const o = S.obd, n = o.name || 'the adapter';
@@ -373,10 +376,10 @@ D.onTick = () => {
   if (s === 'phone') phone();
   song(); quick(); adapters(); if (s === 'truck') tires(); else swap = null;
   if (s === 'service' && $('#codes') && $('#codes').dataset.v !== JSON.stringify(d.codes)) { $('#codes').dataset.v = JSON.stringify(d.codes); $('#codes').innerHTML = codes(); }
-  if (s === 'settings') ['obd', 'upload', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
+  if (s === 'settings') ['autoCarplay', 'obd', 'upload', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
   if (S.state.update.ready !== wasReady) { wasReady = S.state.update.ready; if (s === 'settings') settings(); }
   offer();
-  if (d.autoIn != null) { counting = true; toast(`Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }
+  if (d.autoIn != null) { counting = true; toast(`Phone connected. Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }
   if (learning) learn();
   const named = Object.values(list('doorNames')).some(n => n !== 'Ignore');
   $('#s-doors').textContent = !on('doors') ? 'Off' : !named ? 'Not set up' : d.doors.length ? d.doors.map(x => x.replace(' door', '')).join(', ') + ' open' : 'All closed';

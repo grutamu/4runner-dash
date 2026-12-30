@@ -72,7 +72,9 @@ CAN bus box included with the T10, and only what that box decodes for this truck
 
 ## CarPlay covering the backup camera
 
-**Status: a fix is built in version 0.2, not yet installed or tested.**
+**Status: a fix is built in version 0.2 but was not in effect on 2026-12-30.** The dash was installed, but Android's USB
+settings still named AutoKit as the app for the dongle, so AutoKit can still open over the camera. Step 2 below is what
+changes that. To check, `adb shell dumpsys usb`: under `device_preferences`, "Auto Box" must say `dev.fourrunner.dash`.
 
 The owner saw CarPlay cover the camera when reversing straight after start-up. The restart log shows Android
 opening AutoKit when the dongle powers up, about 2 seconds after the dash:
