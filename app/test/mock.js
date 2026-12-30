@@ -20,7 +20,7 @@ if (location.search.includes('update')) radioState.update = {ready: true, versio
 window.pairedDevices = [];
 radioState.obd = {state: 'waiting', text: '', name: '', sleep: -1, live: false, values: {}};
 if (location.search.includes('obd')) { prefs.obd = '1'; pairedDevices = [{name: 'OBDLink MX+ 12345', id: 'AA:01'}, {name: 'Sample speaker', id: 'AA:02'}];
-  radioState.obd = {state: 'connected', text: '', name: 'OBDLink MX+ 12345', sleep: 10, live: true, values: {rpm: 1596, speed: 42.3, throttle: 14.1, load: 31, coolant: 189, transPan: 196.2, transConverter: 203.5, gear: 4, lockup: 1, fuel: 12.4, outside: 54, odometer: 84310.4}};
+  radioState.obd = {state: 'connected', text: '', name: 'OBDLink MX+ 12345', sleep: 10, live: true, values: {rpm: 1596, speed: 42.3, throttle: 14.1, load: 31, coolant: 189, transPan: 196.2, transConverter: 203.5, gear: 4, shifter: 4, lockup: 1, fuel: 12.4, outside: 54, odometer: 84310.4}};
   const code = (code, text) => ({code, text, first: now() - 50 * H});
   Object.assign(drive, {tires: [32.6, 33.1, 31.8, 24.2], spare: 30, tankMpg: 16.4, codes: {t: now() - H / 6, light: true, stored: [code('P0456', 'Very small fuel vapor leak, sometimes a loose gas cap')], pending: [{code: 'P0171', text: 'Too much air or too little fuel, bank 1 (running lean)', first: null}], permanent: []}});
   fillList = [[60, 12.1, false, null, null], [40, 17.8, true, 268, 15.9], [18, 16.2, true, 281, 17.2], [3, 14.9, true, 244, 16.6]].map(([d, added, full, miles, mpg]) => ({t: now() - d * 24 * H, added, full, miles, mpg, measured: mpg ? 200 : null, used: mpg ? 200 / mpg : null})); }
