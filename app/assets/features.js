@@ -44,7 +44,7 @@ const CORNERS = {br: 'Bottom right', bl: 'Bottom left', tr: 'Top right', tl: 'To
 const step = (k, unit, by, lo, hi, dp = 0) => `<span class="step"><button data-step="${k},${-by},${lo},${hi},${dp}" aria-label="Less">−</button><b>${num(k).toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})} ${unit}</b><button data-step="${k},${by},${lo},${hi},${dp}" aria-label="More">+</button></span>`;
 const ROWS = [
   ['autoCarplay', 'Start in CarPlay', 'Opens 8 seconds after start-up, never in reverse. Touch the screen to stay here'],
-  ['nowPlaying', 'Now playing', 'Shows the song from other apps on the home screen', () => S.state && S.state.playing.allowed ? '' : '<button data-act="allowPlaying">Allow</button>'],
+  ['nowPlaying', 'Now playing', 'Home shows the song from other apps, and the radio only while it plays', () => S.state && S.state.playing.allowed ? '' : '<button data-act="allowPlaying">Allow</button>'],
   ['autoDim', 'Day and night brightness', 'Remembers one level for day and one for night', () => S.state && S.state.canDim ? '' : '<button data-act="allowBrightness">Allow</button>'],
   ['readout', 'Readout over CarPlay', 'Speed, battery and elevation. Hides in reverse', () => `<button data-act="corner">${CORNERS[P().readoutCorner]}</button>`],
   ['battery', 'Battery watch', 'Warns if voltage is low while driving', () => step('lowVolts', 'V', 0.1, 12, 13.4, 1)],
@@ -329,15 +329,19 @@ function quick() {
   $$('[data-look]').forEach(e => e.classList.toggle('go', e.dataset.look === look));
 }
 
-/* ---------- now playing: the tuner when it is the source, otherwise whatever another app reports ---------- */
-$('.fm .nm').insertAdjacentHTML('afterend', '<div class="song"><b></b><span></span></div><div class="seek song-keys"><button data-media="prev" aria-label="Previous">' + icon('prev') + '</button><button data-media="play" class="play2"></button><button data-media="next" aria-label="Next">' + icon('next') + '</button></div>');
+/* ---------- now playing: the tuner only while it is the source, otherwise whatever another app reports ---------- */
+$('.fm .nm').insertAdjacentHTML('afterend', '<div class="song"><b></b><span></span><button class="names">Allow song names</button></div><div class="seek song-keys"><button data-media="prev" aria-label="Previous">' + icon('prev') + '</button><button data-media="play" class="play2"></button><button data-media="next" aria-label="Next">' + icon('next') + '</button></div>');
 $$('[data-media]').forEach(b => b.onclick = () => Dash.media(b.dataset.media) || toast('That app did not answer.'));
+$('.names').onclick = () => ACT.allowPlaying();
 function song() {
-  const p = S.state.playing, show = on('nowPlaying') && S.source !== 1 && (p.playing || !!p.title), box = $('.fm');
+  const p = S.state.playing, show = on('nowPlaying') && S.source !== 1, box = $('.fm');
   if (box.classList.contains('other') && !show) { box.classList.remove('other'); D.radio(); }
   if (!show) return;
-  box.classList.add('other'); $('.fm .hd span').textContent = p.app;
-  $('.song b').textContent = p.title || 'Playing'; $('.song span').textContent = p.artist || (p.title ? '' : 'This app does not share the song');
+  const known = p.playing || !!p.title; // an app says what it plays. p.audio only means that some app is making sound
+  box.classList.add('other'); $('.fm .hd span').textContent = known ? p.app : 'Now playing';
+  $('.song b').textContent = p.title || (known ? 'Playing' : p.audio ? 'Audio is playing' : 'Nothing playing');
+  $('.song span').textContent = p.artist || (p.title ? '' : !known && !p.audio ? '' : known || p.allowed ? 'Song name not shared' : 'Song names are off');
+  $('.names').hidden = p.allowed || known; $('.song-keys').hidden = !known;
   const k = $('.play2'), was = String(p.playing); if (k.dataset.on !== was) { k.dataset.on = was; k.innerHTML = p.playing ? icon('pause') : D.PLAY; k.setAttribute('aria-label', p.playing ? 'Pause' : 'Play'); }
 }
 

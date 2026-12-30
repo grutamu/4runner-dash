@@ -73,8 +73,9 @@ button.go,.set button.go:not(.sw){background:var(--blue);color:#fff}
 
 /* version 0.4: quick controls, now playing, phone */
 .song,.song-keys{display:none!important}
-.fm.other .freq,.fm.other .nm,.fm.other .seek:not(.song-keys){display:none}
-.fm.other .song{display:block!important;margin-top:14px}.fm.other .song-keys{display:grid!important}
+.fm.other .freq,.fm.other .nm,.fm.other .pr,.fm.other .seek:not(.song-keys){display:none}
+.fm.other .song{display:block!important;margin-top:14px}.fm.other .song-keys:not([hidden]){display:grid!important}.fm.other .cp{margin-top:auto}
+.names{height:88px;margin-top:28px;padding:0 32px;border-radius:20px;background:var(--raised);font-size:30px;font-weight:600}
 .song b{font-size:44px;font-weight:600;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .song span{display:block;font-size:30px;color:var(--ink2);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet.wide{width:1240px}.qc{display:flex;flex-direction:column;gap:22px}.qc section>span{display:block;font-size:26px;color:var(--ink2);margin-bottom:10px}
