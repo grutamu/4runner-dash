@@ -52,6 +52,30 @@ public class Rules {
         public int left(long now) { return counting ? (int) Math.max(0, (remaining(now) + 999) / 1000) : -1; }
     }
 
+    /**
+     * When to ask Tailscale to connect: once it has been down for a while with internet available, then a few more times with
+     * longer waits. After that it stops until the next start-up or until it has been up again, because something needs the
+     * driver, such as signing in. Times must come from a clock that cannot jump.
+     */
+    public static class Nudge {
+        /** How long after the last request, or after going down, before each request. */
+        private static final long[] WAIT = {20_000, 60_000, 180_000, 600_000};
+        private int asked;
+        private long since = -1;
+        public void arm() { asked = 0; since = -1; }
+        /** Neither down nor up means there is no internet, which says nothing about Tailscale. */
+        public boolean update(long now, boolean down, boolean up, boolean allowed) {
+            if (up) arm();
+            if (!down) { since = -1; return false; }
+            if (since < 0) since = now;
+            if (!allowed || asked >= WAIT.length || now - since < WAIT[asked]) return false;
+            asked++; since = now;
+            return true;
+        }
+        /** Every request was made, and the last one has had a minute to work. */
+        public boolean gaveUp(long now) { return asked >= WAIT.length && since >= 0 && now - since >= 60_000; }
+    }
+
     /** Android's 0-255 brightness for a percentage. Never low enough to leave the screen unreadable. */
     public static int brightness(int percent) { return Math.max(13, Math.min(255, (int) Math.round(percent * 255 / 100.0))); }
 

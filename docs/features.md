@@ -172,6 +172,19 @@ and checks it against its published checksum. Nothing about the truck is sent.
 
 **Check in the truck:** the dash comes back as the home screen after an update, and the dongle still does not open CarPlay by itself.
 
+## Keep Tailscale connected
+
+Starts on. The radio force-stops Tailscale [when the key goes off](head-unit.md#what-the-radio-does-when-the-key-goes-off), which
+also cuts off remote access to the radio. When there is internet but no VPN, the dash asks Tailscale to connect.
+
+- It waits 20 seconds, then asks up to four times with growing gaps. Turning the key on starts that over.
+- It never asks in reverse or with the key off.
+- It cannot tell why Tailscale is off. **Turn this switch off before disconnecting Tailscale on purpose**, or it will come back.
+- Settings says whether it is connected. The log keeps each change and request under `"src":"tailscale"`.
+
+**Not tried in the truck.** Check: turn the key off for a few minutes, then on, and leave Tailscale alone. Settings should say
+"Connected" within a minute of the internet coming back. Then do the same with a full restart.
+
 How a change becomes a release: [the ship-change skill](../.claude/skills/ship-change/SKILL.md).
 
 ## Home shows what is playing

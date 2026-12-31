@@ -32,7 +32,7 @@ Start with `tailscale status` and `tailscale ping -c 3 4runner`.
 
 | What you see | Meaning | What to do |
 |---|---|---|
-| `4runner` shows offline, or the ping fails | The radio sleeps when the key is off, or it has no internet | Ask the user to turn the truck on and check its Wi-Fi or hotspot. Do not keep retrying |
+| `4runner` shows offline, or the ping fails | The radio sleeps when the key is off, it has no internet, or it stopped Tailscale | Ask the user to turn the truck on, check its Wi-Fi or hotspot, then open the Tailscale app on the radio. Do not keep retrying |
 | `4runner` is not listed, or the name is unknown | This computer is not on the tailnet, or cannot see the radio | Set up this computer, below |
 | Ping works, `adb connect` times out | The Tailscale policy blocks this computer | Set up this computer, step 2 |
 | Ping works, connection refused | ADB's network port is off | Ask the user; it has to be turned on at the radio |
@@ -57,5 +57,6 @@ Each step needs the owner. Ask; do not work around it.
 
 ## Not yet confirmed
 
-Set up on 2026-12-30 and used over a phone hotspot. Tailscale and the ADB port are set to come back after a restart, and
-the radio should reconnect after sleeping, but neither has been tried.
+Set up on 2026-12-30 and used over a phone hotspot. Tailscale did **not** come back after the radio slept, because the radio
+force-stops it ("What the radio does when the key goes off" in `docs/head-unit.md`). Two fixes were made that day, a file on the radio and a
+switch in the dash. Neither has been confirmed. After a restart that evening it was not reachable within 3 minutes; the reason is not known.

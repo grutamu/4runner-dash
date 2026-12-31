@@ -19,6 +19,7 @@ for s in home data trail truck settings test service; do run obd-$s "?obd#$s" --
 run graph '?obd&graph#trips' --screenshot="$out/graph.png" >/dev/null & pids+=($!)
 run fills '?obd&fills#trips' --screenshot="$out/fills.png" >/dev/null & pids+=($!)
 run pairing '?obd&pairing#settings' --screenshot="$out/pairing.png" >/dev/null & pids+=($!)
+run dongle '?dongle#settings' --screenshot="$out/dongle.png" >/dev/null & pids+=($!)
 run path '?path#trail' --screenshot="$out/path.png" >/dev/null & pids+=($!)
 VT=90000 run checks '?check#home' --dump-dom > "$tmp/dom" & pids+=($!)
 for p in "${pids[@]}"; do wait "$p"; done

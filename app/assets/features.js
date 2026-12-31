@@ -64,12 +64,14 @@ const ROWS = [
   ['fillUps', 'Automatic fill-up log', 'Needs the data adapter. Works out mpg from the fuel gauge'],
   ['obd', 'Truck data adapter', 'Engine, transmission and fuel readings from a Bluetooth OBD-II adapter', () => '<button data-act="adapter">Adapter</button>'],
   ['upload', 'Send drives to Grafana', 'Over Wi-Fi. Never includes your location', () => '<button data-act="address">Address</button>'],
+  ['tailscale', 'Keep Tailscale connected', 'Starts it again after the radio has slept'],
   ['updates', 'Automatic updates', 'Gets new versions from GitHub and asks before installing', () => S.state && S.state.update.ready ? '<button data-act="install" class="go">Install</button>' : '<button data-act="check">Check now</button>'],
 ];
-const about = (k, d) => k === 'autoCarplay' && on(k) ? carplayText() : k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
+const about = (k, d) => k === 'autoCarplay' && on(k) ? carplayText() : k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'tailscale' && on(k) ? tailscaleText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
 function settings() {
   const o = S.state && !S.state.overlay ? '<div class="set warn"><div><b>Alerts cannot show over CarPlay yet</b><span>Android needs your permission for that</span></div><button data-act="allow">Allow</button></div>' : '';
-  $('#sets').innerHTML = o + ROWS.map(([k, n, d, more]) => `<div class="set"><div><b>${n}</b><span data-about="${k}">${esc(about(k, d))}</span></div>${more && on(k) ? more() : ''}<button class="sw ${on(k) ? 'on' : ''}" role="switch" aria-checked="${on(k)}" aria-label="${n}" data-sw="${k}"><i></i></button></div>`).join('');
+  const usb = S.state && S.state.dongle === 'other' ? '<div class="set warn"><div><b>CarPlay can open by itself, even over the backup camera</b><span>Android gives the CarPlay dongle to another app. Tap Fix, tick the “always” box, then OK</span></div><button data-act="dongle">Fix</button></div>' : '';
+  $('#sets').innerHTML = o + usb + ROWS.map(([k, n, d, more]) => `<div class="set"><div><b>${n}</b><span data-about="${k}">${esc(about(k, d))}</span></div>${more && on(k) ? more() : ''}<button class="sw ${on(k) ? 'on' : ''}" role="switch" aria-checked="${on(k)}" aria-label="${n}" data-sw="${k}"><i></i></button></div>`).join('');
   $$('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; put(k, on(k) ? 0 : 1); apply(); settings(); if (k === 'upload' && on(k) && !P().uploadUrl) address(); if (k === 'obd' && on(k) && !P().obdDevice) adapter(); });
   $$('[data-step]').forEach(b => b.onclick = () => { const [k, by, lo, hi, dp] = b.dataset.step.split(','); put(k, Math.min(+hi, Math.max(+lo, num(k) + +by)).toFixed(+dp)); settings(); });
   $$('[data-act]').forEach(b => b.onclick = () => ACT[b.dataset.act]());
@@ -82,6 +84,7 @@ const ACT = {
   allowBrightness() { Dash.allowBrightness() || toast('This radio has no page for that permission.'); },
   allow() { Dash.allowOverlays() || toast('This radio has no page for that permission.'); },
   doors, address, adapter,
+  dongle() { const m = Dash.keepDongle(); if (m) toast(m); },
   check() { Dash.checkUpdate(); toast('Checking GitHub…'); },
   install() { const m = Dash.installUpdate(); if (m) toast(m); },
 };
@@ -93,10 +96,12 @@ function offer() {
   const m = modal(`<h2>Version ${esc(u.version)} is ready</h2><p class="news">${esc(u.notes)}</p><p>The dash closes for a moment while it installs. Your settings and trips are kept.</p><div class="row2"><button data-no>Later</button><button data-yes class="go">Install</button></div>`);
   $('[data-no]', m).onclick = () => { close(); toast('It is under Settings when you want it.'); }; $('[data-yes]', m).onclick = () => { close(); ACT.install(); };
 }
-let wasReady = false;
+let wasReady = false, wasDongle = '';
 /* What AutoKit, the CarPlay app, says about itself. The dash asks only while this is switched on and the truck is not in reverse. */
 function carplayText() { return {phone: 'A phone is connected to CarPlay', dongle: 'Ready. Opens when a phone connects to CarPlay', idle: 'AutoKit is not using the CarPlay dongle. Open CarPlay once and allow it',
   refused: 'AutoKit on this radio does not answer, so CarPlay will not open by itself'}[S.state && S.state.carplay] || 'Checking the CarPlay app…'; }
+function tailscaleText() { return {up: 'Connected', down: 'Not connected. Starting it…', offline: 'Waiting for the internet', missing: 'Tailscale is not on this radio',
+  failed: 'It will not start. Open Tailscale and check that it is signed in'}[S.state && S.state.tailscale] || 'Checking…'; }
 /* A Bluetooth OBD-II adapter. Android does the pairing; here it is only chosen. */
 function adapterText() {
   const o = S.obd, n = o.name || 'the adapter';
@@ -376,7 +381,8 @@ D.onTick = () => {
   if (s === 'phone') phone();
   song(); quick(); adapters(); if (s === 'truck') tires(); else swap = null;
   if (s === 'service' && $('#codes') && $('#codes').dataset.v !== JSON.stringify(d.codes)) { $('#codes').dataset.v = JSON.stringify(d.codes); $('#codes').innerHTML = codes(); }
-  if (s === 'settings') ['autoCarplay', 'obd', 'upload', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
+  if (s === 'settings') ['autoCarplay', 'obd', 'upload', 'tailscale', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
+  if (S.state.dongle !== wasDongle) { wasDongle = S.state.dongle; if (s === 'settings') settings(); }
   if (S.state.update.ready !== wasReady) { wasReady = S.state.update.ready; if (s === 'settings') settings(); }
   offer();
   if (d.autoIn != null) { counting = true; toast(`Phone connected. Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }

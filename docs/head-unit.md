@@ -72,9 +72,13 @@ CAN bus box included with the T10, and only what that box decodes for this truck
 
 ## CarPlay covering the backup camera
 
-**Status: a fix is built in version 0.2 but was not in effect on 2026-12-30.** The dash was installed, but Android's USB
-settings still named AutoKit as the app for the dongle, so AutoKit can still open over the camera. Step 2 below is what
-changes that. To check, `adb shell dumpsys usb`: under `device_preferences`, "Auto Box" must say `dev.fourrunner.dash`.
+**Status: switched on 2026-12-30, not yet confirmed.** Until then Android's USB settings still named AutoKit as the app for the
+dongle, so the fix from version 0.2 never ran, and CarPlay opened by itself when the truck was started that evening. The setting
+was then changed to the dash over ADB. The camera test below has not been done since.
+
+- **To check:** `adb shell dumpsys usb`. Under `device_preferences`, "Auto Box" must say `dev.fourrunner.dash`.
+- **To fix it on the radio:** when another app has the dongle, the dash warns at the top of Settings. Tap **Fix**, tick the "always"
+  box in Android's question, then OK. This button has not been tried in the truck.
 
 The owner saw CarPlay cover the camera when reversing straight after start-up. The restart log shows Android
 opening AutoKit when the dongle powers up, about 2 seconds after the dash:
@@ -100,6 +104,16 @@ anything pauses it and reopens it on return, so expect one short blink when the 
 time. Also check that CarPlay still connects and how long it takes.
 
 **Undoing it:** uninstall the dash, or clear its defaults in Android's app settings, then choose AutoKit.
+
+## What the radio does when the key goes off
+
+It sleeps rather than shutting down: on 2026-12-30 it had been up for 28 hours. Just before sleeping, `com.tw.service` closes the
+recent apps and force-stops nearly every other app, the dash and Tailscale included. The dash comes back because it is the home
+screen. Nothing starts the others again, and Android does not restart a force-stopped VPN, even an always-on one.
+
+The apps it spares are a list in its code, plus any package names in `/sdcard/.Tcfg/sleepKillPackage.cfg`, one per line. It reads
+that file each time it goes to sleep. The file did not exist; it was added on 2026-12-30 with `com.tailscale.ipn` in it. **Not
+confirmed yet**, and its effect on battery drain is unknown. Deleting the file undoes it.
 
 ## Controlling the radio
 

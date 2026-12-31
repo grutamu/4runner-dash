@@ -63,6 +63,16 @@ public class LogicTest {
         o.arm(); opens(o, 0, 20, 0, true, false); o.touch(); ok("a touch before a phone connects does not", !opens(o, 21, 24, 0, true, true) && o.update(25_000, 0, true, true));
         o.arm(); opens(o, 0, 20, 0, true, false); opens(o, 21, 23, 0, true, true); o.update(24_000, 0, true, false); ok("a phone that drops out starts over", o.left(24_000) == -1 && !opens(o, 25, 28, 0, true, true) && o.update(29_000, 0, true, true));
         o.arm(); opens(o, 0, 20, 0, true, false); o.cancel(); ok("opening CarPlay by hand cancels it", !opens(o, 21, 90, 0, true, true));
+        Rules.Nudge n = new Rules.Nudge();
+        int asks = 0; for (int s = 0; s < 19; s++) if (n.update(s * 1000L, true, false, true)) asks++;
+        ok("Tailscale gets 20 seconds to connect by itself", asks == 0 && n.update(20_000, true, false, true) && !n.update(21_000, true, false, true));
+        ok("then it is asked again after a minute", !n.update(79_000, true, false, true) && n.update(80_000, true, false, true));
+        asks = 0; for (int s = 81; s < 7200; s++) if (n.update(s * 1000L, true, false, true)) asks++;
+        ok("four requests at most", asks == 2 && n.gaveUp(7_200_000));
+        n.arm(); ok("turning the key on starts over", !n.gaveUp(7_201_000) && !n.update(7_201_000, true, false, true) && n.update(7_221_000, true, false, true));
+        n.update(7_222_000, false, true, true); ok("so does connecting", !n.update(7_223_000, true, false, true) && n.update(7_243_000, true, false, true));
+        n.arm(); n.update(0, true, false, true); n.update(10_000, false, false, true); ok("no internet restarts the wait", !n.update(21_000, true, false, true) && n.update(41_000, true, false, true));
+        n.arm(); n.update(0, true, false, false); ok("never in reverse, but straight after", !n.update(60_000, true, false, false) && n.update(61_000, true, false, true));
         ok("brightness limits", Rules.brightness(0) == 13 && Rules.brightness(100) == 255 && Rules.brightness(50) == 128);
         ok("dialable numbers", Rules.dialable("+15550100") && Rules.dialable("*67") && !Rules.dialable("") && !Rules.dialable("555;1") && !Rules.dialable(null));
 
