@@ -13,6 +13,8 @@ public class App extends Application {
     NowPlaying playing;
     ObdLink obd;
     CarPlayLink carplay;
+    Dongle dongle;
+    Tailscale tailscale;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -22,6 +24,8 @@ public class App extends Application {
         screen = new Screen(this);
         obd = new ObdLink(this, log);
         carplay = new CarPlayLink(this, log);
+        dongle = new Dongle(this);
+        tailscale = new Tailscale(this, log);
         engine = new Engine(this, car);
         tw.listeners.add(engine::frame);
         volume = new Volume(this, log, r -> engine.setReverse(r));

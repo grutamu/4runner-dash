@@ -4,7 +4,7 @@ const can = [[0x21, '00 00 00 00 00 7B 01'], [0x22, '01 00 00'], [0x23, '01 00 A
 const quiet = location.search.includes('quiet'), H = 3600000;
 window.calls = [];
 const rec = n => (...a) => { calls.push([n, ...a]); return true; };
-window.prefs = {readout: '0', readoutCorner: 'br', autoCarplay: '0', nowPlaying: '1', autoDim: '1', brightDay: '', brightNight: '', touchWakes: '0', battery: '1', lowVolts: '12.8', trips: '1', range: '1', rangeMiles: '40', trail: '1', path: '0', autoNight: '0', service: '1', odo: quiet ? '0' : '84310', oilEvery: '10000', oilAt: quiet ? '0' : '78000', tiresEvery: '5000', tiresAt: quiet ? '0' : '79000', favorites: '1', favoriteApps: '[]', upload: '0', uploadUrl: '', updates: '1', updateSeen: '', hotTrans: '1', transMax: '240', hotCoolant: '1', coolantMax: '230', tireWatch: '1', tirePsi: '28', tireMap: '0,1,2,3', codes: '1', fillUps: '1', obd: '0', obdDevice: '', doors: '1', doorNames: '{}', stations: '1', stationList: '[]'};
+window.prefs = {readout: '0', readoutCorner: 'br', autoCarplay: '0', nowPlaying: '1', autoDim: '1', brightDay: '', brightNight: '', touchWakes: '0', battery: '1', lowVolts: '12.8', trips: '1', range: '1', rangeMiles: '40', trail: '1', path: '0', autoNight: '0', service: '1', odo: quiet ? '0' : '84310', oilEvery: '10000', oilAt: quiet ? '0' : '78000', tiresEvery: '5000', tiresAt: quiet ? '0' : '79000', favorites: '1', favoriteApps: '[]', upload: '0', uploadUrl: '', tailscale: '1', updates: '1', updateSeen: '', hotTrans: '1', transMax: '240', hotCoolant: '1', coolantMax: '230', tireWatch: '1', tirePsi: '28', tireMap: '0,1,2,3', codes: '1', fillUps: '1', obd: '0', obdDevice: '', doors: '1', doorNames: '{}', stations: '1', stationList: '[]'};
 window.drive = {speed: 0.6, alt: 984.2, bearing: 225, grade: quiet ? null : 6.2, volts: 13.7, mpgNow: null, ignition: 3, reverse: 0, doorBits: 0, doors: [], day: null,
   trip: {start: now() - H, end: now(), miles: 12.4, moving: 31, climb: 860, top: 58, mpg: '16.0'}, profile: Array.from({length: 60}, (_, i) => [(59 - i) / 12, 900 + Math.round(120 * Math.sin(i / 9) + i * 3)]), path: null, upload: 'Nothing sent yet', prefs, tires: [null, null, null, null], spare: null, hot: {trans: false, coolant: false}, tankMpg: null, codes: null};
 window.fillList = [];
@@ -18,7 +18,7 @@ window.radioState = {muted: 0, bright: 70, canDim: true, call: {bt: 0, status: 0
 radioState.update = {ready: false, version: '', notes: '', text: 'Up to date: version 0.6.14'};
 if (location.search.includes('update')) radioState.update = {ready: true, version: '0.6.15', notes: 'Add a sample feature\nFix a sample problem', text: 'Version 0.6.15 is ready to install'};
 window.pairedDevices = [];
-radioState.carplay = 'off';
+radioState.carplay = 'off'; radioState.dongle = location.search.includes('dongle') ? 'other' : 'ours'; radioState.tailscale = 'up';
 radioState.obd = {state: 'waiting', text: '', name: '', sleep: -1, live: false, values: {}};
 if (location.search.includes('obd')) { prefs.obd = '1'; pairedDevices = [{name: 'OBDLink MX+ 12345', id: 'AA:01'}, {name: 'Sample speaker', id: 'AA:02'}];
   radioState.obd = {state: 'connected', text: '', name: 'OBDLink MX+ 12345', sleep: 10, live: true, values: {rpm: 1596, speed: 42.3, throttle: 14.1, load: 31, coolant: 189, transPan: 196.2, transConverter: 203.5, gear: 4, shifter: 4, lockup: 1, fuel: 12.4, outside: 54, odometer: 84310.4}};
@@ -46,5 +46,5 @@ window.Dash = {state: () => JSON.stringify({tw: quiet ? 'unavailable' : 'connect
   uploadProblem: u => u.startsWith('http://192.168.') ? '' : 'Use https:// for an address outside your home network', uploadNow: rec('uploadNow'), clearPath: rec('clearPath'), checkUpdate: rec('checkUpdate'), installUpdate: () => { calls.push(['installUpdate']); return window.installSays || ''; }, allowOverlays: rec('allow'),
   mute: rec('mute'), brightness: rec('brightness'), allowBrightness: rec('allowBrightness'), screenOff: rec('screenOff'), radioLight: rec('radioLight'), wifi: rec('wifi'), androidSettings: rec('android'),
   dial: rec('dial'), answer: rec('answer'), hangUp: rec('hangUp'), media: rec('media'), paired: () => JSON.stringify(pairedDevices), bluetooth: rec('bluetooth'), allowPlaying: rec('allowPlaying'),
-  open: rec('open'), openPackage: rec('openPackage'), carplay: rec('carplay'), volume: rec('volume'), mark: rec('mark'), alertOverCarplay: rec('alert'), homeSettings: rec('home')};
+  open: rec('open'), openPackage: rec('openPackage'), carplay: rec('carplay'), keepDongle: () => { calls.push(['keepDongle']); return window.dongleSays || ''; }, volume: rec('volume'), mark: rec('mark'), alertOverCarplay: rec('alert'), homeSettings: rec('home')};
 addEventListener('error', e => { document.title = 'ERR ' + e.message; }); })();

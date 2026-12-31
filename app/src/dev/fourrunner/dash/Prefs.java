@@ -31,6 +31,7 @@ class Prefs {
             {"tireWatch", "1"}, {"tirePsi", "28"}, {"tireMap", "0,1,2,3"}, {"codes", "1"}, {"fillUps", "1"},
             {"obd", "0"}, {"obdDevice", ""},   // Bluetooth OBD-II adapter; empty means the first paired OBDLink
             {"updates", "1"}, {"updateSeen", ""},   // looks on GitHub; updateSeen is the version last offered on screen
+            {"tailscale", "1"},   // starts Tailscale again after the radio stops it
             {"doors", "1"}, {"doorNames", "{}"},
             {"stations", "1"}, {"stationList", "[]"}};
         for (String[] x : d) DEFAULTS.put(x[0], x[1]);

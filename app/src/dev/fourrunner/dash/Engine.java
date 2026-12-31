@@ -103,7 +103,7 @@ class Engine {
         if (f.id == 0x24 && b.length >= 2) {
             doors = b[0];
             int now = b[1] & 3; // seen on the truck: 3 running, 0 with the key off
-            if (now != 0 && ignition == 0) { voltsDue = true; autoOpen.arm(); }
+            if (now != 0 && ignition == 0) { voltsDue = true; autoOpen.arm(); ctx.tailscale.arm(); }
             ignition = now;
         }
     }
@@ -226,6 +226,7 @@ class Engine {
                 + obdMetric("coolant_f", "coolant", now) + obdMetric("trans_pan_f", "transPan", now) + obdMetric("trans_converter_f", "transConverter", now)
                 + obdMetric("intake_f", "intake", now) + obdMetric("outside_f", "outside", now) + obdMetric("fuel_gallons", "fuel", now));
         }
+        if (ticks % 5 == 0) ctx.tailscale.check(up, prefs.on("tailscale"), reverse == 0 && ignition != 0);
         if (prefs.on("updates")) updater.tick();
         if (ticks % 30 == 0 && trip != null) truck.save();
         if (ticks % 60 == 0 && prefs.on("upload")) uploader.send();

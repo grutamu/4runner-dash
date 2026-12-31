@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
             try {
                 return new JSONObject().put("tw", app.tw.status).put("frames", app.tw.all()).put("car", app.car.status)
                     .put("values", new JSONObject(app.car.snapshot())).put("volume", app.volume.level).put("muted", app.volume.muted).put("bright", app.screen.level()).put("canDim", app.screen.allowed())
-                    .put("call", app.volume.callJson()).put("playing", app.playing.json(app.engine.prefs.on("nowPlaying"))).put("overlay", Overlays.allowed(MainActivity.this)).put("drive", app.engine.json()).put("obd", app.obd.json()).put("carplay", app.carplay.state()).put("update", app.engine.updater.json())
+                    .put("call", app.volume.callJson()).put("playing", app.playing.json(app.engine.prefs.on("nowPlaying"))).put("overlay", Overlays.allowed(MainActivity.this)).put("drive", app.engine.json()).put("obd", app.obd.json()).put("carplay", app.carplay.state()).put("dongle", app.dongle.state()).put("tailscale", app.tailscale.state()).put("update", app.engine.updater.json())
                     .put("log", app.log.file.getName()).put("lines", app.log.lines).toString();
             } catch (org.json.JSONException e) { return "{}"; }
         }
@@ -154,6 +154,11 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean openPackage(String p) { return start(getPackageManager().getLaunchIntentForPackage(p)); }
         @JavascriptInterface public boolean carplay() { return MainActivity.this.carplay(); }
+        /** Android's question about the CarPlay dongle. Returns "" once it has been asked, otherwise what to do first. */
+        @JavascriptInterface public String keepDongle() {
+            if (!app.engine.parked() || !app.engine.notInReverse()) return "Park first. Android's question would cover the backup camera.";
+            return app.dongle.ask() ? "" : "The CarPlay dongle is not connected.";
+        }
         @JavascriptInterface public void volume(int dir) { app.volume.step(dir > 0); }
 
         @JavascriptInterface public void mute() { app.volume.mute(); }
