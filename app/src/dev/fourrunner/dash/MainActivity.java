@@ -111,10 +111,12 @@ public class MainActivity extends Activity {
         if (ok) app.engine.carplayOpened();
         return ok;
     }
-    private boolean start(Intent i) {
-        if (i == null) return false;
-        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); return true; }
-        catch (RuntimeException e) { return false; }
+    /** Opens an app where it was left, as a launcher does. */
+    private boolean start(Intent i) { return i != null && launch(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); }
+    /** Opens one page of Android's settings. With start(), settings left open on another page would only come back to that page. */
+    private boolean page(Intent i) { return launch(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+    private boolean launch(Intent i) {
+        try { startActivity(i); return true; } catch (RuntimeException e) { return false; }
     }
 
     /** Called from the page, on a background thread. */
@@ -164,21 +166,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void mute() { app.volume.mute(); }
         @JavascriptInterface public boolean brightness(int percent, boolean keep) { return app.engine.brightness(percent, keep); }
         /** Android's own page for allowing the dash to change the brightness. */
-        @JavascriptInterface public boolean allowBrightness() { return start(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+        @JavascriptInterface public boolean allowBrightness() { return page(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName()))); }
         @JavascriptInterface public boolean screenOff() { return app.screen.off(); }
         /** The radio's own brighter and dimmer commands, only to find out in the truck which method works. */
         @JavascriptInterface public boolean radioLight(int dir) { return app.volume.call(dir > 0 ? Volume.LIGHT_UP : Volume.LIGHT_DOWN); }
-        @JavascriptInterface public boolean wifi() { return start(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
-        @JavascriptInterface public boolean androidSettings() { return start(new Intent(Settings.ACTION_SETTINGS)); }
+        @JavascriptInterface public boolean wifi() { return page(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
+        @JavascriptInterface public boolean androidSettings() { return page(new Intent(Settings.ACTION_SETTINGS)); }
         /** Devices paired in Android's settings, and Android's own page for pairing one. */
         @JavascriptInterface public String paired() { return app.obd.paired().toString(); }
-        @JavascriptInterface public boolean bluetooth() { return start(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
+        @JavascriptInterface public boolean bluetooth() { return page(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
         @JavascriptInterface public boolean dial(String number) { return app.volume.dial(number); }
         @JavascriptInterface public boolean answer() { return app.volume.call(Volume.ANSWER); }
         @JavascriptInterface public boolean hangUp() { return app.volume.call(Volume.HANG_UP); }
         @JavascriptInterface public boolean media(String cmd) { return app.playing.control(cmd); }
         /** Android's own page for letting the dash see what other apps are playing. */
-        @JavascriptInterface public boolean allowPlaying() { return start(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+        @JavascriptInterface public boolean allowPlaying() { return page(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
 
         /** Tuner commands, as the stock radio app sends them. */
         @JavascriptInterface public boolean radio(String cmd, int arg, int arg2) {
@@ -204,14 +206,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String installUpdate() {
             if (!app.engine.parked()) return "Park first. The dash closes for a moment while it updates.";
             if (!getPackageManager().canRequestPackageInstalls())
-                return start(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())))
+                return page(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())))
                     ? "Allow 4Runner Dash here, go back, and tap Install again." : "This radio has no page for that permission.";
             return app.engine.updater.install();
         }
         @JavascriptInterface public void clearPath() { app.engine.clearPath(); }
         /** Android's own page for allowing the dash to draw over other apps. */
         @JavascriptInterface public boolean allowOverlays() {
-            return start(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+            return page(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
         }
         @JavascriptInterface public boolean alertOverCarplay() {
             if (!Overlays.allowed(MainActivity.this)) { allowOverlays(); return false; }
@@ -219,6 +221,6 @@ public class MainActivity extends Activity {
             ui.postDelayed(() -> app.engine.alert("Test alert from your dash", "If you can read this over CarPlay, alerts will work."), 10000);
             return true;
         }
-        @JavascriptInterface public boolean homeSettings() { return start(new Intent(Settings.ACTION_HOME_SETTINGS)); }
+        @JavascriptInterface public boolean homeSettings() { return page(new Intent(Settings.ACTION_HOME_SETTINGS)); }
     }
 }
