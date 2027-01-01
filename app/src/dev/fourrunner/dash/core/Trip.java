@@ -7,18 +7,18 @@ public class Trip {
     /** Longer than this between fixes means the signal was lost; join the ends with a straight line. */
     static final long MAX_GAP = 30_000;
 
-    public long start, end;
+    public long start, end, lastMoved;
     public double metres, climbed, maxSpeed; // m/s
     public long movingMs;
     public String mpg = "";
     public double startVolts = Double.NaN, lowVolts = Double.NaN;
 
-    private double lat = Double.NaN, lon, smooth = Double.NaN, anchor = Double.NaN;
+    private double lat = Double.NaN, lon, smooth = Double.NaN, anchor = Double.NaN, movedLat = Double.NaN, movedLon;
     private long last;
     private double lastSpeed;
     private int jumps;
 
-    public Trip(long now) { start = end = now; }
+    public Trip(long now) { start = end = lastMoved = now; }
 
     /** speed in m/s, altitude in metres or NaN. Returns the metres added. */
     public double fix(long t, double la, double lo, double speed, double alt, double accuracy) {
@@ -36,7 +36,7 @@ public class Trip {
                 added = d;
                 if (dt <= MAX_GAP) movingMs += dt;
             }
-            if (!possible && dt < MAX_GAP) {
+            if (!possible && dt <= MAX_GAP) {
                 // One bad fix is ignored. If the new place persists, carry on from there without counting the jump.
                 if (++jumps < 3) return 0;
                 jumps = 0; lat = la; lon = lo; last = t; end = t; lastSpeed = speed;
@@ -44,9 +44,13 @@ public class Trip {
             }
             jumps = 0;
             if (!moving && d < 25) { last = t; end = t; return 0; } // parked: keep the old point so drift does not add up
+        } else {
+            movedLat = la; movedLon = lo;
+            if (speed > 2.2) lastMoved = t;
         }
         lat = la; lon = lo; last = t; end = t; lastSpeed = speed;
         metres += added;
+        if (added > 0 && (speed > 2.2 || distance(movedLat, movedLon, la, lo) >= 25)) { lastMoved = t; movedLat = la; movedLon = lo; }
         if (speed < 70) maxSpeed = Math.max(maxSpeed, speed);
         if (!Double.isNaN(alt)) {
             smooth = Double.isNaN(smooth) ? alt : smooth + (alt - smooth) * 0.2;

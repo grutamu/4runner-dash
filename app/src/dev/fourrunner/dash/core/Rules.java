@@ -90,8 +90,8 @@ public class Rules {
         private int n;
         private double road, smooth = Double.NaN;
         public double add(double metres, double altitude) {
+            if (metres > 0) road += metres;
             if (Double.isNaN(altitude)) return value();
-            road += metres;
             smooth = Double.isNaN(smooth) ? altitude : smooth + (altitude - smooth) * 0.3;
             if (n == 0 || road - at[(n - 1) % N] >= 8) { at[n % N] = road; alt[n % N] = smooth; n++; }
             return value();
@@ -113,7 +113,7 @@ public class Rules {
      * high while coasting, when hardly any fuel is used, so it stops at 99. NaN when either reading is missing.
      */
     public static double mpg(double mph, double air) {
-        if (Double.isNaN(mph) || Double.isNaN(air) || air <= 0) return Double.NaN;
+        if (Double.isNaN(mph) || Double.isNaN(air) || mph < 0 || air <= 0) return Double.NaN;
         return Math.min(99, mph / (air / 14.1 / 2830 * 3600));
     }
 
@@ -144,7 +144,8 @@ public class Rules {
         double ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec = Math.asin(Math.sin(e) * Math.sin(l));
         double gmst = (18.697374558 + 24.06570982441908 * days) % 24;
         double hour = (gmst * 15 + lon) * r - ra;
-        double up = Math.asin(Math.sin(lat * r) * Math.sin(dec) + Math.cos(lat * r) * Math.cos(dec) * Math.cos(hour)) / r;
+        double sinUp = Math.sin(lat * r) * Math.sin(dec) + Math.cos(lat * r) * Math.cos(dec) * Math.cos(hour);
+        double up = Math.asin(Math.max(-1, Math.min(1, sinUp))) / r;
         return up > -0.833;
     }
 
@@ -157,6 +158,8 @@ public class Rules {
         try { u = new java.net.URI(url == null ? "" : url.trim()); } catch (java.net.URISyntaxException e) { return "That is not a valid address"; }
         String s = u.getScheme(), h = u.getHost();
         if (s == null || h == null) return "Start with http:// or https://";
+        int port = u.getPort();
+        if (port == 0 || port > 65535) return "That is not a valid address";
         if (s.equalsIgnoreCase("https")) return null;
         if (!s.equalsIgnoreCase("http")) return "Start with http:// or https://";
         boolean home = h.matches("10(\\.\\d{1,3}){3}|192\\.168(\\.\\d{1,3}){2}|172\\.(1[6-9]|2\\d|3[01])(\\.\\d{1,3}){2}")

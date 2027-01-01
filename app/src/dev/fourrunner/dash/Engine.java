@@ -41,13 +41,13 @@ class Engine {
     // Latest readings. NaN means not known, and is never replaced by a guess.
     private double speed = Double.NaN, alt = Double.NaN, bearing = Double.NaN, volts = Double.NaN, range = Double.NaN;
     private double mpg = Double.NaN, boxMpg = Double.NaN, instant = Double.NaN, grade = Double.NaN, lat = Double.NaN, lon;
-    private long fixAt, canAt;
+    private long fixAt = -1, canAt = -1;
     private int doors, ignition = -1;
     /** -1 until the radio has said. The readout is only drawn once this is known to be 0. */
     private int reverse = -1;
 
     private Trip trip;
-    private long offSince;
+    private long offSince = -1;
     private JSONArray trips, voltLog;
     private boolean voltsDue = true;
     private double pendingMetres;
@@ -56,7 +56,7 @@ class Engine {
     private final List<double[]> profile = new ArrayList<>(), path = new ArrayList<>();
     private double road, profileAt = -1e9;
     private boolean serviceChecked;
-    private final long began = System.currentTimeMillis();
+    private final long began = SystemClock.elapsedRealtime();
     private long ticks;
     private String[] waiting; // an alert held back while in reverse
 
@@ -88,6 +88,8 @@ class Engine {
     synchronized void stay() { autoOpen.touch(); }
     /** CarPlay was opened, by hand or by itself, so it must not open again until the next start-up. */
     synchronized void carplayOpened() { autoOpen.cancel(); }
+    synchronized void resumed(Runnable open) { openCarplay = open; }
+    synchronized void paused() { openCarplay = null; autoOpen.update(SystemClock.elapsedRealtime(), reverse, false, false); }
 
     /* ---------- inputs ---------- */
 
@@ -95,7 +97,7 @@ class Engine {
         if (f.what == TwLink.REVERSE) { setReverse(f.id); return; }
         if (f.what != TwLink.CAN) return;
         int[] b = bytes(f.data);
-        canAt = f.at;
+        canAt = SystemClock.elapsedRealtime();
         if (f.id == 0x21 && b.length >= 6) range = known(b[4] << 8 | b[5]);
         // This truck's CAN box sends a constant 0 here, even on a drive, so 0 means not supplied.
         if (f.id == 0x22 && b.length >= 3) boxMpg = (b[1] | b[2]) == 0 ? Double.NaN : known(b[1] << 8 | b[2]) / 10;
@@ -117,7 +119,12 @@ class Engine {
 
     synchronized void setReverse(int v) {
         reverse = v == 0 ? 0 : 1;
-        if (reverse == 1) { overlays.clearForCamera(); ctx.screen.on(); ctx.carplay.want(false); } // at once, not on the next tick
+        if (reverse == 1) {
+            overlays.clearForCamera();
+            ctx.screen.on();
+            ctx.carplay.want(false);
+            autoOpen.update(SystemClock.elapsedRealtime(), 1, openCarplay != null, false);
+        } // at once, not on the next tick
         else if (waiting != null) { String[] w = waiting; waiting = null; alert(w[0], w[1]); }
     }
 
@@ -126,13 +133,13 @@ class Engine {
     synchronized boolean parked() { return reverse != 1 && !(speed > 2.2); }
 
     synchronized void fix(Location l) {
-        long now = System.currentTimeMillis();
+        long now = System.currentTimeMillis(), up = SystemClock.elapsedRealtime();
         double v = l.hasSpeed() ? l.getSpeed() : Double.NaN, a = l.hasAltitude() ? l.getAltitude() : Double.NaN;
-        fixAt = now; speed = v; alt = a;
+        fixAt = up; speed = v; alt = a;
         if (l.hasBearing() && v > 1.5) bearing = l.getBearing();
         lat = l.getLatitude(); lon = l.getLongitude();
         if (Double.isNaN(v)) return;
-        if (trip != null && now - trip.end > NEW_TRIP_GAP) finishTrip();
+        if (trip != null && now - trip.lastMoved > NEW_TRIP_GAP) { trip.end = trip.lastMoved; finishTrip(); }
         if (trip == null && v > 2.2) { trip = new Trip(now); if (!Double.isNaN(volts)) trip.volts(volts); }
         if (trip == null) return;
         double m = trip.fix(now, lat, lon, v, a, l.hasAccuracy() ? l.getAccuracy() : 20);
@@ -159,11 +166,12 @@ class Engine {
     };
     private synchronized void step(long now) {
         ticks++;
+        long up = SystemClock.elapsedRealtime(); // the radio corrects its date after starting, which would upset timers and latches
         double v = Double.NaN;
         try { v = Double.parseDouble(String.valueOf(car.snapshot().get("voltage"))); } catch (NumberFormatException ignored) { }
         volts = v > 5 && v < 20 ? v : Double.NaN;
-        if (now - fixAt > 8000) { speed = Double.NaN; grade = Double.NaN; }
-        boolean moving = speed > 2.2, can = now - canAt < 10_000;
+        if (fixAt >= 0 && up - fixAt > 8000) { speed = Double.NaN; grade = Double.NaN; }
+        boolean moving = speed > 2.2, can = canAt >= 0 && up - canAt < 10_000;
         instant = Rules.mpg(ctx.obd.get("speed"), ctx.obd.get("air"));
         if (Double.isNaN(instant) && can) instant = boxMpg;
         // Only with the key on, as told by the CAN box. Not knowing counts as off, so a parked truck is never kept awake.
@@ -173,7 +181,7 @@ class Engine {
             voltsDue = false;
             if (prefs.on("battery")) try {
                 JSONObject last = voltLog.optJSONObject(voltLog.length() - 1);
-                if (last == null || now - last.getLong("t") > 10 * 60_000) {
+                if (last == null || Math.abs(now - last.getLong("t")) > 10 * 60_000) {
                     voltLog = add(voltLog, new JSONObject().put("t", now).put("v", volts), 400);
                     write("volts.json", voltLog.toString());
                 }
@@ -181,24 +189,24 @@ class Engine {
         }
         if (trip != null && !Double.isNaN(volts)) trip.volts(volts);
         if (trip != null && !Double.isNaN(mpg) && can) trip.mpg = String.valueOf(mpg);
-        if (ignition == 0 && can) { if (offSince == 0) offSince = now; if (trip != null && now - offSince > 120_000) finishTrip(); }
-        else offSince = 0;
+        if (trip != null && now - trip.lastMoved > NEW_TRIP_GAP) { trip.end = trip.lastMoved; finishTrip(); }
+        if (ignition == 0 && can) { if (offSince < 0) offSince = up; if (trip != null && up - offSince > 120_000) finishTrip(); }
+        else offSince = -1;
 
         double low = prefs.num("lowVolts"), miles = prefs.num("rangeMiles");
-        if (prefs.on("battery") && !Double.isNaN(volts) && lowVolts.update(now, moving && volts < low, volts > low + 0.4))
+        if (prefs.on("battery") && lowVolts.update(up, moving && volts < low, volts > low + 0.4))
             alert("Battery voltage is low", String.format(java.util.Locale.US, "%.1f V while driving. The alternator may not be charging.", volts));
-        if (prefs.on("range") && can && !Double.isNaN(range) && lowRange.update(now, range > 0 && range <= miles, range > miles + 20))
+        if (prefs.on("range") && lowRange.update(up, can && range > 0 && range <= miles, can && range > miles + 20))
             alert("About " + (int) range + " miles of fuel left", "Your low range alert is set to " + (int) miles + " miles.");
-        List<String> open = openDoors();
-        if (prefs.on("doors") && doorOpen.update(now, moving && !open.isEmpty(), open.isEmpty())) alert(open.get(0) + " is open", "Pull over when it is safe and close it.");
+        List<String> open = can ? openDoors() : java.util.Collections.emptyList();
+        if (prefs.on("doors") && doorOpen.update(up, can && moving && !open.isEmpty(), can && open.isEmpty())) alert(open.get(0) + " is open", "Pull over when it is safe and close it.");
         if (trip != null && ignition != 0) truck.record(trip.start, now, speed * MPH, volts, alt / FOOT, instant);
-        truck.step(now);
-        if (!serviceChecked && now - began > 60_000) { serviceChecked = true; checkService(); }
+        truck.step(now, up);
+        if (!serviceChecked && up - began > 60_000) { serviceChecked = true; checkService(); }
 
-        long up = SystemClock.elapsedRealtime(); // the radio corrects its date after starting, which would upset a countdown
         if (autoOpen.update(up, reverse, openCarplay != null, ctx.carplay.phone()) && prefs.on("autoCarplay")) openCarplay.run();
         ctx.carplay.want(prefs.on("autoCarplay") && autoOpen.clear(up));
-        ctx.screen.tick(now, prefs.on("touchWakes"));
+        ctx.screen.tick(up, prefs.on("touchWakes"));
         if (!Double.isNaN(lat)) {
             Boolean day = Rules.daylight(now, lat, lon);
             if (!day.equals(dayShown)) { dayShown = day; if (prefs.on("autoDim")) ctx.screen.restore(prefs.get(day ? "brightDay" : "brightNight")); }
@@ -210,13 +218,13 @@ class Engine {
             {Double.isNaN(alt) ? "–" : String.format(java.util.Locale.US, "%,d", Math.round(alt / FOOT)), "ft"}});
 
         if (ticks % 10 == 0) {
-            if (pendingMetres > 0 && prefs.on("service") && prefs.num("odo") > 0)
-                prefs.set("odo", String.valueOf(prefs.num("odo") + pendingMetres / MILE));
-            pendingMetres = 0;
             if (prefs.on("service")) {
-                double odo = prefs.num("odo"), read = Rules.odometer(odo, ctx.obd.get("odometer"));
+                double odo = prefs.num("odo"), obdOdo = ctx.obd.get("odometer"), read = Rules.odometer(odo, obdOdo);
                 if (read != odo) prefs.set("odo", String.valueOf(read));
+                else if ((Double.isNaN(obdOdo) || Math.abs(obdOdo - odo) > 300) && pendingMetres > 0 && odo > 0)
+                    prefs.set("odo", String.valueOf(odo + pendingMetres / MILE));
             }
+            pendingMetres = 0;
             if (trip != null) saveOpenTrip();
             if (prefs.on("upload") && (moving || ignition > 0)) uploader.add(
                 Rules.metric("speed_mph", speed * MPH, now) + Rules.metric("battery_volts", volts, now)
@@ -234,7 +242,7 @@ class Engine {
 
     private String obdMetric(String name, String reading, long now) { return Rules.metric(name, ctx.obd.get(reading), now); }
 
-    void alert(String title, String text) {
+    synchronized void alert(String title, String text) {
         if (reverse == 1) { waiting = new String[]{title, text}; return; }
         ctx.screen.on();
         overlays.alert(title, text);
@@ -269,7 +277,7 @@ class Engine {
     }
     private void saveOpenTrip() {
         try {
-            write("open-trip.json", new JSONObject().put("start", trip.start).put("end", trip.end).put("m", trip.metres).put("climb", trip.climbed)
+            write("open-trip.json", new JSONObject().put("start", trip.start).put("end", trip.end).put("moved", trip.lastMoved).put("m", trip.metres).put("climb", trip.climbed)
                 .put("top", trip.maxSpeed).put("moving", trip.movingMs).put("mpg", trip.mpg).put("sv", num(trip.startVolts)).put("lv", num(trip.lowVolts)).toString());
         } catch (JSONException e) { Log.e("Dash", "trip", e); }
     }
@@ -280,10 +288,10 @@ class Engine {
         try {
             JSONObject o = new JSONObject(s);
             Trip t = new Trip(o.getLong("start"));
-            t.end = o.getLong("end"); t.metres = o.getDouble("m"); t.climbed = o.getDouble("climb"); t.maxSpeed = o.getDouble("top");
+            t.end = o.getLong("end"); t.lastMoved = o.optLong("moved", t.end); t.metres = o.getDouble("m"); t.climbed = o.getDouble("climb"); t.maxSpeed = o.getDouble("top");
             t.movingMs = o.getLong("moving"); t.mpg = o.optString("mpg"); t.startVolts = o.optDouble("sv"); t.lowVolts = o.optDouble("lv");
             trip = t;
-            if (System.currentTimeMillis() - t.end > NEW_TRIP_GAP) finishTrip();
+            if (System.currentTimeMillis() - t.lastMoved > NEW_TRIP_GAP) { t.end = t.lastMoved; finishTrip(); }
         } catch (JSONException e) { Log.w("Dash", "open trip", e); }
     }
 
@@ -312,13 +320,25 @@ class Engine {
 
     private void addPath(double la, double lo) {
         path.add(new double[]{la, lo});
-        if (path.size() > MAX_PATH) { // thin out the older half, keeping the start
+        if (path.size() > MAX_PATH) { // thin out the older half, keeping the start, and rewrite disk so path.csv stays bounded
+            thinPath();
+            savePath();
+            return;
+        }
+        String line = la + "," + lo + "\n";
+        io.post(() -> { try (FileWriter w = new FileWriter(new File(dir, "path.csv"), true)) { w.write(line); } catch (Exception e) { Log.e("Dash", "path", e); } });
+    }
+    private void thinPath() {
+        while (path.size() > MAX_PATH) {
             List<double[]> keep = new ArrayList<>();
             for (int i = 0; i < path.size(); i++) if (i == 0 || i > MAX_PATH / 2 || i % 2 == 0) keep.add(path.get(i));
             path.clear(); path.addAll(keep);
         }
-        String line = la + "," + lo + "\n";
-        io.post(() -> { try (FileWriter w = new FileWriter(new File(dir, "path.csv"), true)) { w.write(line); } catch (Exception e) { Log.e("Dash", "path", e); } });
+    }
+    private void savePath() {
+        StringBuilder b = new StringBuilder(path.size() * 24);
+        for (double[] p : path) b.append(p[0]).append(',').append(p[1]).append('\n');
+        write("path.csv", b.toString());
     }
     private void loadPath() {
         String s = read("path.csv");
@@ -327,6 +347,7 @@ class Engine {
             String[] p = l.split(",");
             path.add(new double[]{Double.parseDouble(p[0]), Double.parseDouble(p[1])});
         } catch (RuntimeException ignored) { /* a half-written last line */ }
+        if (path.size() > MAX_PATH) { thinPath(); savePath(); }
     }
     synchronized void clearPath() { path.clear(); io.post(() -> new File(dir, "path.csv").delete()); }
 
@@ -353,7 +374,7 @@ class Engine {
     synchronized JSONObject json() throws JSONException {
         JSONArray prof = new JSONArray();
         for (double[] p : profile) prof.put(new JSONArray().put(Math.round((road - p[0]) / MILE * 100) / 100.0).put(Math.round(p[1] / FOOT)));
-        JSONArray open = new JSONArray(openDoors());
+        JSONArray open = new JSONArray(canAt >= 0 && SystemClock.elapsedRealtime() - canAt < 10_000 ? openDoors() : java.util.Collections.emptyList());
         JSONObject out = new JSONObject().put("speed", num(speed * MPH)).put("alt", num(alt / FOOT)).put("bearing", num(bearing)).put("grade", num(grade))
             .put("volts", num(volts)).put("mpgNow", num(instant)).put("ignition", ignition).put("reverse", reverse).put("doorBits", doors).put("doors", open)
             .put("day", Double.isNaN(lat) ? JSONObject.NULL : (Object) Rules.daylight(System.currentTimeMillis(), lat, lon))

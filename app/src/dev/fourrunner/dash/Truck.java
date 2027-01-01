@@ -30,7 +30,7 @@ class Truck {
     private JSONArray fills;
     /** The last fault codes read: t, light, stored, pending, permanent, and when each stored code was first seen. */
     private JSONObject codes;
-    private long codesSaved, fuelSaved;
+    private long codesSaved = -1, fuelSaved = -1;
     private DriveLog log;
 
     Truck(Engine engine, ObdLink obd, Prefs prefs) {
@@ -47,17 +47,17 @@ class Truck {
     }
 
     /** Once a second. The heat alerts come last, so nothing else can replace them on screen. */
-    void step(long now) {
-        try { fillUps(now); faults(now); } catch (JSONException e) { Log.e("Dash", "truck", e); }
+    void step(long now, long up) {
+        try { fillUps(now, up); faults(now, up); } catch (JSONException e) { Log.e("Dash", "truck", e); }
         if (prefs.on("tireWatch")) {
             double[] psi = tires(); double low = prefs.num("tirePsi");
-            for (int i = 0; i < 4; i++) if (lowTire[i].update(now, psi[i] < low, psi[i] > low + 2))
+            for (int i = 0; i < 4; i++) if (lowTire[i].update(up, psi[i] < low, psi[i] > low + 2))
                 engine.alert(WHEELS[i] + " tire is low", String.format(Locale.US, "%.0f psi. Your limit is set to %.0f.", psi[i], low));
         }
         double c = obd.get("coolant"), t = obd.get("transPan"), maxC = prefs.num("coolantMax"), maxT = prefs.num("transMax");
-        if (prefs.on("hotTrans") && hotTrans.update(now, t >= maxT, t < maxT - 10))
+        if (prefs.on("hotTrans") && hotTrans.update(up, t >= maxT, t < maxT - 10))
             engine.alert(String.format(Locale.US, "Transmission is hot: %.0f°F", t), "Ease off. If it keeps climbing, stop somewhere safe and let it idle in Park.");
-        if (prefs.on("hotCoolant") && hotCoolant.update(now, c >= maxC, c < maxC - 10))
+        if (prefs.on("hotCoolant") && hotCoolant.update(up, c >= maxC, c < maxC - 10))
             engine.alert(String.format(Locale.US, "Engine is hot: %.0f°F", c), "Stop somewhere safe and turn it off. Do not open the radiator cap.");
     }
 
@@ -73,7 +73,7 @@ class Truck {
 
     /* ---------- fault codes ---------- */
 
-    private void faults(long now) throws JSONException {
+    private void faults(long now, long up) throws JSONException {
         Map<String, List<String>> read = obd.codes();
         List<String> stored = read.get("stored");
         if (stored == null) return;
@@ -89,7 +89,7 @@ class Truck {
         boolean same = codes.has("t");
         for (String k : new String[]{"stored", "pending", "permanent", "light"}) same &= String.valueOf(codes.opt(k)).equals(String.valueOf(next.opt(k)));
         codes = next;
-        if (!same || now - codesSaved > 600_000) { codesSaved = now; engine.write("codes.json", codes.toString()); }
+        if (!same || codesSaved < 0 || up - codesSaved > 600_000) { codesSaved = up; engine.write("codes.json", codes.toString()); }
         if (!fresh.isEmpty() && prefs.on("codes"))
             engine.alert(fresh.size() == 1 ? "New engine code: " + fresh.get(0) : fresh.size() + " new engine codes", fresh.size() == 1 ? Codes.describe(fresh.get(0)) : "See Truck, Service for what they mean.");
     }
@@ -111,7 +111,7 @@ class Truck {
 
     /* ---------- fill-ups ---------- */
 
-    private void fillUps(long now) throws JSONException {
+    private void fillUps(long now, long up) throws JSONException {
         if (!prefs.on("fillUps")) return;
         FillUps.Fill f = fuel.add(now, obd.get("fuel"), obd.get("odometer"));
         if (f != null) {
@@ -119,8 +119,8 @@ class Truck {
                 .put("mpg", Engine.num(f.mpg)).put("measured", Engine.num(f.measuredMiles)).put("used", Engine.num(f.used)), MAX_FILLS);
             engine.write("fills.json", fills.toString());
         }
-        if (f == null && now - fuelSaved < 60_000 || Double.isNaN(fuel.before)) return;
-        fuelSaved = now;
+        if (f == null && fuelSaved >= 0 && up - fuelSaved < 60_000 || Double.isNaN(fuel.before)) return;
+        fuelSaved = up;
         engine.write("fuel.json", new JSONObject().put("before", Engine.num(fuel.before)).put("beforeOdo", Engine.num(fuel.beforeOdo)).put("peak", Engine.num(fuel.peak))
             .put("startLevel", Engine.num(fuel.startLevel)).put("startOdo", Engine.num(fuel.startOdo)).put("lastFillOdo", Engine.num(fuel.lastFillOdo)).toString());
     }
