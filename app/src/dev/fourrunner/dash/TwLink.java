@@ -18,13 +18,16 @@ class TwLink {
     static final int CAN = 0x501, TUNER = 0x401, PRESET = 0x402, TUNER_FLAGS = 0x404, SOURCE = 0x301, REVERSE = 0x9f1c;
     private static final short[] IDS = {0x10a, 0x201, 0x202, 0x203, 0x301, 0x401, 0x402, 0x404, 0x405, 0x406, 0x501, (short) REVERSE};
 
-    static class Frame { int what, id, arg2, count; String data; long at, changed; }
+    static class Frame {
+        int what, id, arg2, count; String data; long at, changed;
+        Frame copy() { Frame c = new Frame(); c.what = what; c.id = id; c.arg2 = arg2; c.count = count; c.data = data; c.at = at; c.changed = changed; return c; }
+    }
     interface Listener { void onFrame(Frame f); }
 
     private final TreeMap<Long, Frame> frames = new TreeMap<>();
     private final Recorder log;
     private TWUtil tw;
-    String status = "not opened";
+    volatile String status = "not opened";
     final java.util.List<Listener> listeners = new java.util.ArrayList<>();
 
     TwLink(Recorder log) { this.log = log; }
@@ -62,15 +65,19 @@ class TwLink {
         long key = ((long) m.what << 16) | (m.arg1 & 0xffff);
 
         long now = System.currentTimeMillis();
-        Frame f = frames.get(key);
-        boolean fresh = f == null;
-        if (fresh) { f = new Frame(); f.what = m.what; f.id = m.arg1; if (frames.size() < 400) frames.put(key, f); }
-        if (fresh || !data.equals(f.data) || (m.what != CAN && m.arg2 != f.arg2)) {
-            f.changed = now;
-            log.write("tw", String.format("%X/%X", m.what, m.arg1), m.arg2 + "|" + data);
+        Frame copy;
+        synchronized (frames) {
+            Frame f = frames.get(key);
+            boolean fresh = f == null;
+            if (fresh) { f = new Frame(); f.what = m.what; f.id = m.arg1; if (frames.size() < 400) frames.put(key, f); }
+            if (fresh || !data.equals(f.data) || (m.what != CAN && m.arg2 != f.arg2)) {
+                f.changed = now;
+                log.write("tw", String.format("%X/%X", m.what, m.arg1), m.arg2 + "|" + data);
+            }
+            f.data = data; f.arg2 = m.arg2; f.at = now; f.count++;
+            copy = f.copy();
         }
-        f.data = data; f.arg2 = m.arg2; f.at = now; f.count++;
-        for (Listener l : new java.util.ArrayList<>(listeners)) l.onFrame(f);
+        for (Listener l : new java.util.ArrayList<>(listeners)) l.onFrame(copy);
     }
 
     boolean send(int what, int arg1) {
@@ -95,7 +102,9 @@ class TwLink {
     }
     JSONArray all() {
         JSONArray a = new JSONArray();
-        try { for (Frame f : frames.values()) a.put(json(f)); } catch (org.json.JSONException e) { Log.e("Dash", "json", e); }
+        synchronized (frames) {
+            try { for (Frame f : frames.values()) a.put(json(f)); } catch (org.json.JSONException e) { Log.e("Dash", "json", e); }
+        }
         return a;
     }
 }

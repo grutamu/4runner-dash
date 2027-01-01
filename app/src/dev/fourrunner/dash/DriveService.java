@@ -31,7 +31,7 @@ public class DriveService extends Service implements LocationListener {
             try { gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this); listening = true; } catch (RuntimeException e) { Log.e("Dash", "gps", e); }
         return START_STICKY;
     }
-    @Override public void onDestroy() { gps.removeUpdates(this); super.onDestroy(); }
+    @Override public void onDestroy() { listening = false; if (gps != null) gps.removeUpdates(this); super.onDestroy(); }
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public void onLocationChanged(Location l) { ((App) getApplication()).engine.fix(l); }
     @Override public void onStatusChanged(String p, int s, Bundle b) {}

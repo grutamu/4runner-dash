@@ -27,7 +27,7 @@ class NowPlaying {
     private volatile MediaController current;
     // Bluetooth music. The radio repeats the last song long after it ended, so only a moving position counts as playing.
     private String btTitle = "", btArtist = "";
-    private long btPosition = -1, btMovedAt, askedAt;
+    private long btPosition = -1, btMovedAt, askedAt = -30_000;
 
     NowPlaying(App a) {
         app = a;
@@ -57,8 +57,7 @@ class NowPlaying {
     JSONObject json(boolean on) throws JSONException {
         JSONObject o = new JSONObject().put("allowed", allowed()).put("app", "").put("title", "").put("artist", "").put("playing", false)
             .put("audio", app.getSystemService(AudioManager.class).isMusicActive()); // some app is making sound, not which. Needs no permission
-        current = null;
-        if (!on) return o;
+        if (!on) { current = null; return o; }
         MediaController best = null;
         if (o.getBoolean("allowed")) try {
             for (MediaController c : app.getSystemService(MediaSessionManager.class).getActiveSessions(access)) { // most recent first
@@ -70,10 +69,10 @@ class NowPlaying {
         synchronized (this) {
             if (app.volume.btConnected == 1 && now - askedAt > 30_000) { askedAt = now; app.sendBroadcast(new Intent(ASK).setPackage(TW_BT)); }
             boolean bt = !btTitle.isEmpty() && app.volume.btConnected == 1 && btMovedAt > 0 && now - btMovedAt < 4_000;
-            if (bt && (best == null || !playing(best))) return o.put("app", "Bluetooth").put("title", btTitle).put("artist", btArtist).put("playing", true);
+            if (bt && (best == null || !playing(best))) { current = null; return o.put("app", "Bluetooth").put("title", btTitle).put("artist", btArtist).put("playing", true); }
         }
-        if (best == null) return o;
         current = best;
+        if (best == null) return o;
         MediaMetadata m = best.getMetadata();
         String artist = m == null ? "" : text(m.getText(MediaMetadata.METADATA_KEY_ARTIST));
         if (artist.isEmpty() && m != null) artist = text(m.getText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE));

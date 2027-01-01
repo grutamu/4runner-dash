@@ -29,6 +29,7 @@ class Tailscale {
 
     /** Every few seconds. May not ask with the key off, or in reverse: if Tailscale is signed out it answers with a notification. */
     void check(long now, boolean on, boolean allowed) {
+        if (!on) nudge.arm();
         String is = !on ? "off" : !installed() ? "missing" : network();
         boolean ask = nudge.update(now, is.equals("down"), is.equals("up"), allowed);
         if (is.equals("down") && nudge.gaveUp(now)) is = "failed";
@@ -47,6 +48,7 @@ class Tailscale {
     /** up, down, or offline when there is no internet to connect over. */
     private String network() {
         ConnectivityManager cm = ctx.getSystemService(ConnectivityManager.class);
+        if (cm == null) return "offline";
         boolean internet = false;
         for (Network n : cm.getAllNetworks()) {
             NetworkCapabilities c = cm.getNetworkCapabilities(n);
