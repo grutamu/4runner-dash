@@ -43,8 +43,16 @@ class CarPlayLink {
     private class Link implements ServiceConnection {
         volatile IBinder service;
         volatile boolean asking;
-        @Override public void onServiceConnected(ComponentName n, IBinder b) { service = b; ask(this); }
-        @Override public void onServiceDisconnected(ComponentName n) { service = null; } // Android connects again by itself
+        @Override public void onServiceConnected(ComponentName n, IBinder b) {
+            synchronized (CarPlayLink.this) { if (this != link) return; service = b; }
+            ask(this);
+        }
+        @Override public void onServiceDisconnected(ComponentName n) {
+            synchronized (CarPlayLink.this) { service = null; if (this == link) last = UNKNOWN; }
+        }
+        @Override public void onBindingDied(ComponentName n) {
+            synchronized (CarPlayLink.this) { if (this == link) { retryAt = SystemClock.elapsedRealtime() + 5_000; drop(); } }
+        }
         @Override public void onNullBinding(ComponentName n) { fail(this, "no service"); }
     }
 

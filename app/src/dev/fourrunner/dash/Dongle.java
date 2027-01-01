@@ -19,7 +19,9 @@ class Dongle {
     Dongle(Context c) { ctx = c; }
 
     private UsbDevice find() {
-        for (UsbDevice d : ctx.getSystemService(UsbManager.class).getDeviceList().values())
+        UsbManager m = ctx.getSystemService(UsbManager.class);
+        if (m == null) return null;
+        for (UsbDevice d : m.getDeviceList().values())
             if (d.getVendorId() == VENDOR && (d.getProductId() == PRODUCT || d.getProductId() == OLDER)) return d;
         return null;
     }
@@ -32,10 +34,13 @@ class Dongle {
     }
     /** Shows Android's question. Its "always" box is what makes the dash the chosen app. False if there is nothing to ask. */
     boolean ask() {
-        UsbDevice d = find();
-        if (d == null) return false;
-        // Android wants somewhere to send the answer. The page simply looks at state() again.
-        PendingIntent done = PendingIntent.getBroadcast(ctx, 0, new Intent("dev.fourrunner.dash.DONGLE").setPackage(ctx.getPackageName()), 0);
-        try { ctx.getSystemService(UsbManager.class).requestPermission(d, done); return true; } catch (RuntimeException e) { return false; }
+        try {
+            UsbDevice d = find();
+            if (d == null) return false;
+            // Android wants somewhere to send the answer. The page simply looks at state() again.
+            PendingIntent done = PendingIntent.getBroadcast(ctx, 0, new Intent("dev.fourrunner.dash.DONGLE").setPackage(ctx.getPackageName()), 0);
+            ctx.getSystemService(UsbManager.class).requestPermission(d, done);
+            return true;
+        } catch (RuntimeException e) { return false; }
     }
 }

@@ -24,9 +24,10 @@ class Volume implements ServiceConnection {
     private static final String TOKEN = "com.tw.service.xt.aidl.ITWCommandAidl", CALLBACK = "com.tw.service.xt.aidl.ITWCommandCallbackAidl";
     interface Listener { void on(int v); }
 
+    private final Context ctx;
     private final Listener reverse;
     private final Recorder log;
-    Listener listener;
+    volatile Listener listener;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private volatile IBinder service;
     volatile int level = -1, muted = -1, btConnected = -1;
@@ -35,8 +36,11 @@ class Volume implements ServiceConnection {
     private String callNumber = "", callName = "";
 
     Volume(Context c, Recorder l, Listener onReverse) {
-        reverse = onReverse; log = l;
-        try { c.bindService(new Intent("com.tw.service.xt.CommandService.Bind").setPackage("com.tw.service.xt"), this, Context.BIND_AUTO_CREATE); }
+        ctx = c; reverse = onReverse; log = l;
+        bind();
+    }
+    private void bind() {
+        try { ctx.bindService(new Intent("com.tw.service.xt.CommandService.Bind").setPackage("com.tw.service.xt"), this, Context.BIND_AUTO_CREATE); }
         catch (RuntimeException ignored) { /* not a Topway radio */ }
     }
     private final Binder callback = new Binder() {
@@ -47,7 +51,7 @@ class Volume implements ServiceConnection {
             if (code == ON_MUTE) { muted = d.readInt(); log.write("xt", "mute", String.valueOf(muted)); }
             if (code == ON_CALL) callChanged(d.readInt(), d.readString(), d.readString());
             if (code == ON_CONNECTED) { btConnected = d.readInt(); log.write("xt", "bluetooth", String.valueOf(btConnected)); }
-            if (code == ON_REVERSE) { int r1 = d.readInt(); ui.post(() -> reverse.on(r1)); }
+            if (code == ON_REVERSE) { int r1 = d.readInt(); ui.post(() -> reverse.on(r1)); } // in order with TwLink's, so an old answer never comes last
             if (r != null) r.writeNoException();
             return true; // the other callbacks are not used
         }
@@ -65,6 +69,11 @@ class Volume implements ServiceConnection {
         call(REGISTER, callback); call(GET); call(GET_REVERSE); call(GET_MUTE); call(GET_CONNECTED);
     }
     @Override public void onServiceDisconnected(ComponentName n) { service = null; }
+    @Override public void onBindingDied(ComponentName n) {
+        service = null;
+        try { ctx.unbindService(this); } catch (RuntimeException ignored) { }
+        ui.postDelayed(this::bind, 2000);
+    }
 
     boolean call(int code) { return call(code, null); }
     private boolean call(int code, Object arg) {

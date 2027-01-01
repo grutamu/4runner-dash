@@ -1,5 +1,6 @@
 package dev.fourrunner.dash;
 
+import android.os.SystemClock;
 import android.provider.Settings;
 import dev.fourrunner.dash.core.Rules;
 
@@ -8,7 +9,7 @@ class Screen {
     /** Until a touch has been seen to wake this radio, a dark screen comes back by itself. */
     private static final long TRIAL_MS = 15_000;
     private final App app;
-    private volatile long offAt;
+    private volatile long offAt = -1;
     private volatile boolean wake; // asked to come back on; kept until the radio accepts it
 
     Screen(App a) { app = a; }
@@ -29,13 +30,14 @@ class Screen {
     /** Go back to a saved level; does nothing when none has been saved. */
     void restore(String percent) { try { set(Integer.parseInt(percent)); } catch (NumberFormatException ignored) { } }
 
-    boolean isOff() { return offAt != 0; }
+    boolean isOff() { return offAt >= 0; }
     /** Refused unless the radio has said it is not in reverse, so it can never hide the camera. */
     boolean off() {
         if (!app.engine.notInReverse() || !app.volume.call(Volume.SCREEN_OFF)) return false;
-        wake = false; offAt = System.currentTimeMillis();
+        wake = false; offAt = SystemClock.elapsedRealtime();
+        if (!app.engine.notInReverse()) { on(); return false; } // selected while the radio was being asked
         return true;
     }
-    void on() { if (offAt == 0) return; wake = true; if (app.volume.call(Volume.SCREEN_ON)) offAt = 0; }
-    void tick(long now, boolean touchWakes) { if (offAt != 0 && (wake || !touchWakes && now - offAt > TRIAL_MS)) on(); }
+    void on() { if (offAt < 0) return; wake = true; if (app.volume.call(Volume.SCREEN_ON)) offAt = -1; }
+    void tick(long up, boolean touchWakes) { if (offAt >= 0 && (wake || !touchWakes && up - offAt > TRIAL_MS)) on(); }
 }

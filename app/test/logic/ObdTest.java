@@ -38,6 +38,21 @@ public class ObdTest {
         String[][] at = {{"2018 in reverse", "7E8100A61250C008040", "2"}, {"2018 in drive", "7E8100A612500008010", "4"}, {"2020 in park", "7E81009612500008080", "1"}, {"2023 in neutral", "7E81009612506008020", "3"}, {"2021 between positions", "7E81009612502008000", ""}};
         for (String[] s : at) { double p = read("7E0 2125", printed(false, s[1], "7E82100040000000000")).get("shifter", 900); ok("real " + s[0], s[2].isEmpty() ? Double.isNaN(p) : p == Integer.parseInt(s[2])); }
         ok("two positions at once is not believed", Double.isNaN(read("7E0 2125", "00A\r0:612500000090\r1:00000000000000").get("shifter", 900)));
+        // Shifting out of Park into S-mode / between positions must clear the previous Park reading immediately, not leave it for 5 s.
+        FakeAdapter sa = new FakeAdapter(); sa.truck.put("7E0 010C0D", "410C0C800D00");
+        sa.truck.put("7E0 2125", printed(false, "7E81009612500008080", "7E82100040000000000"));
+        int[] shifterNotes = {0};
+        Obd so = new Obd(sa.toApp, sa.fromApp, (k, v) -> { if (k.equals("raw 2125")) shifterNotes[0]++; });
+        Obd.Readings sr = new Obd.Readings(); so.open(); run(so, sr, 0, 900);
+        ok("shifter starts in Park", sr.get("shifter", 900) == 1);
+        sa.truck.put("7E0 2125", printed(false, "7E81009612502008000", "7E82100040000000000"));
+        run(so, sr, 1000, 1900);
+        ok("shifting between positions clears previous Park immediately", Double.isNaN(sr.get("shifter", 1900)));
+        for (int i = 0; i < 50; i++) {
+            sa.truck.put("7E0 2125", printed(false, String.format("7E810096125%02X008010", i), "7E82100040000000000"));
+            run(so, sr, 2000 + i * 1000L, 2900 + i * 1000L);
+        }
+        ok("distinct shifter raw replies are capped (" + shifterNotes[0] + ")", shifterNotes[0] <= 32);
         r = read("7E0 2128", printed(false, "7E805612802D64A")); ok("real 2019: odometer 185,930 km", near(r.get("odometer", 900), 185_930 / 1.609344));
         r = read("7E0 0101", printed(false, "7E80641010007ED00")); ok("real 2019: check-engine light off", r.get("light", 900) == 0);
         r = read("7C0 2129", printed(false, "7C8036129A5")); ok("real 2019: full tank reads 21.8 gal", near(r.get("fuel", 900), 21.8));
@@ -68,6 +83,8 @@ public class ObdTest {
         ok("short reply", bytes("410C1A F80D37\r", "010C0D", 0x0C, 0x1A, 0xF8, 0x0D, 0x37));
         ok("long reply is joined and trimmed", bytes("00A\r0:618280008A00\r1:01020304050607", "2182", 0x80, 0, 0x8A, 0, 1, 2, 3, 4));
         ok("long reply with a piece missing is refused", Obd.answer("00F\r0:618280008A00\r1:01020304050607", "2182") == null);
+        ok("long reply with out-of-order frame is refused", Obd.answer("00D\r0:612500008010\r2:00000000000000", "2125") == null);
+        ok("long reply with odd hex in a frame is refused", Obd.answer("00A\r0:618280008A0\r1:001020304050607", "2182") == null);
         ok("a 'please wait' is skipped", bytes("7F2178\r618280008A00", "2182", 0x80, 0, 0x8A, 0));
         for (String bad : new String[]{"NO DATA", "7F2112", "CAN ERROR", "?", "", "STOPPED", "UNABLE TO CONNECT", "6185 03 80", "61828"}) ok("no reading from: " + bad, Obd.answer(bad, "2182") == null);
 
@@ -79,6 +96,7 @@ public class ObdTest {
         Obd o = new Obd(a.toApp, a.fromApp, notes::put);
         Obd.Readings r = new Obd.Readings();
         o.open();
+        ok("keeps the whole sleep summary, which has a > in it", notes.get("sleep").equals(FakeAdapter.SUMMARY));
         ok("knows which adapter it is", o.device.equals("OBDLink MX+ r3.2.1")); ok("knows it sleeps after 10 minutes", o.sleep == 10);
         run(o, r, 0, 3000);
         ok("engine 800 rpm", r.get("rpm", 3000) == 800); ok("speed 100 km/h is 62.1 mph", near(r.get("speed", 3000), 62.137));
@@ -87,6 +105,7 @@ public class ObdTest {
         ok("transmission 88 C and 98 C", near(r.get("transPan", 3000), 190.4) && near(r.get("transConverter", 3000), 208.4));
         ok("third gear, locked up", r.get("gear", 3000) == 3 && r.get("lockup", 3000) == 1); ok("outside -10 C is 14 F", near(r.get("outside", 3000), 14));
         ok("fuel from the gauge computer", near(r.get("fuel", 3000), 12.55)); ok("odometer in miles", near(r.get("odometer", 3000), 135_000 / 1.609344));
+        ok("the first request gets its own answer", notes.get("raw 010C0D").equals("410C0C800D64"));
         ok("raw replies are kept", notes.get("raw 2182").equals("61828000" + "8A00"));
         ok("sent nothing outside the list", Obd.allowed().containsAll(a.heard));
 

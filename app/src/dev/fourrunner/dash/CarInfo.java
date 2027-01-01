@@ -46,7 +46,16 @@ class CarInfo implements ServiceConnection {
         catch (RuntimeException e) { status = "refused: " + e.getMessage(); }
     }
     @Override public void onServiceConnected(ComponentName n, IBinder b) { service = b; status = "connected"; bg.removeCallbacks(poll); bg.post(poll); }
-    @Override public void onServiceDisconnected(ComponentName n) { service = null; status = "disconnected"; } // Android reconnects by itself
+    @Override public void onServiceDisconnected(ComponentName n) {
+        service = null; status = "disconnected";
+        bg.removeCallbacks(poll);
+        synchronized (values) { values.clear(); }
+    }
+    @Override public void onBindingDied(ComponentName n) {
+        onServiceDisconnected(n);
+        try { ctx.unbindService(this); } catch (RuntimeException ignored) { }
+        bg.postDelayed(this::bind, 2000);
+    }
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {

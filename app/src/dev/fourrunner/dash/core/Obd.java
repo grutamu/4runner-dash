@@ -70,7 +70,7 @@ public class Obd {
     private final Note note;
     private final long[] due = new long[ASKS.length], every = new long[ASKS.length];
     private boolean paired, extra;
-    private int tireMisses;
+    private int tireMisses, shifterNotes;
     private final Set<String> noted = new HashSet<>();
     private String ecu = "";
     private long answeredAt = -1;
@@ -87,7 +87,6 @@ public class Obd {
     }
 
     public void open() throws IOException {
-        while (in.available() > 0) in.read(); // left over from an earlier connection
         for (String s : SETUP) if (!send(s).contains("OK") && !s.equals("ATWS")) throw new IOException("That device does not answer like an OBD adapter");
         String id = send("STDI").trim();
         device = id.contains("?") ? "" : id.split("[\\r\\n]")[0].trim();
@@ -113,9 +112,12 @@ public class Obd {
             send("ATSH" + to_); send("ATCRA" + replyId(to_)); ecu = to_;
         }
         String reply = send(ask);
-        if (noted.add(ask.equals(SHIFTER) ? reply.trim() : ask)) note.write("raw " + ask, reply.trim());
+        if (ask.equals(SHIFTER) ? shifterNotes < 32 && noted.add("S:" + reply.trim()) : noted.add(ask)) {
+            if (ask.equals(SHIFTER)) shifterNotes++;
+            note.write("raw " + ask, reply.trim());
+        }
         int[] b = answer(reply, ask);
-        if (ask.equals(TIRES)) { tireMisses = b == null ? tireMisses + 1 : 0; every[next] = tireMisses < 3 ? 60_000 : 600_000; }
+        if (ask.equals(TIRES)) { tireMisses = b == null ? tireMisses + 1 : 0; every[next] = tireMisses < 3 ? 60_000 : 600_000; due[next] = now + every[next]; }
         if (b != null) { answeredAt = now; decode(ask, b, to, now, Math.max(5000, every[next] * 3)); }
         else if (now - answeredAt > SILENT_MS) throw new IOException("The truck is not answering the adapter");
         return 0;
@@ -132,6 +134,7 @@ public class Obd {
 
     private String send(String cmd) throws IOException {
         if (!ALLOWED.contains(cmd)) throw new IllegalArgumentException("not a read request: " + cmd);
+        while (in.available() > 0) in.read(); // anything left over would be taken for this answer, and every later one would be off by one
         out.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII)); out.flush();
         StringBuilder s = new StringBuilder();
         long end = System.nanoTime() + REPLY_MS * 1_000_000;
@@ -139,10 +142,11 @@ public class Obd {
             while (in.available() > 0) {
                 int c = in.read();
                 if (c < 0) throw new IOException("The adapter disconnected");
-                if (c == '>') return s.toString();
+                // The prompt. OBDLink's sleep summary also has one inside a line, "VL WAKE: OFF, >13.20V FOR 1 s".
+                if (c == '>' && (s.length() == 0 || s.charAt(s.length() - 1) != ' ')) return s.toString();
                 if (c != 0 && s.length() < 4000) s.append((char) c);
             }
-            if (System.nanoTime() > end) throw new IOException("The adapter stopped answering");
+            if (System.nanoTime() - end > 0) throw new IOException("The adapter stopped answering");
             try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException("stopped"); }
         }
     }
@@ -151,11 +155,16 @@ public class Obd {
     public static int[] answer(String reply, String request) {
         String want = String.format("%02X", Integer.parseInt(request.substring(0, 2), 16) + 0x40) + (request.startsWith("01") ? "" : request.substring(2));
         StringBuilder parts = null;
-        int length = 0;
+        int length = 0, frame = 0;
         for (String line : reply.split("[\\r\\n]+")) {
             String s = line.replace(" ", "").toUpperCase();
-            if (s.matches("[0-9A-F]{3}")) { parts = new StringBuilder(); length = Integer.parseInt(s, 16) * 2; }
-            else if (s.matches("[0-9A-F]:[0-9A-F]+")) { if (parts != null) parts.append(s.substring(2)); }
+            if (s.matches("[0-9A-F]{3}")) { parts = new StringBuilder(); length = Integer.parseInt(s, 16) * 2; frame = 0; }
+            else if (s.matches("[0-9A-F]:.*")) {
+                if (parts != null) {
+                    if (!s.matches("[0-9A-F]:([0-9A-F]{2})+") || Character.digit(s.charAt(0), 16) != (frame & 0xF)) parts = null;
+                    else { parts.append(s.substring(2)); frame++; }
+                }
+            }
             else if (s.startsWith(want) && s.matches("([0-9A-F]{2})+")) return bytes(s.substring(want.length()));
         }
         if (parts == null || parts.length() < length || !parts.toString().startsWith(want) || length < want.length()) return null;
@@ -177,7 +186,10 @@ public class Obd {
                 if (b.length >= 2) { to.put("gear", b[0], 0, 20, until); to.put("lockup", b[1] >> 7, 0, 1, until); }
                 return;
             case SHIFTER: // one bit each for P, R, N and D. None or several is between positions, or not what we think it is
-                if (b.length >= 4) to.put("shifter", Arrays.asList(0x80, 0x40, 0x20, 0x10).indexOf(b[3] & 0xF0) + 1, 1, 4, until);
+                if (b.length >= 4) {
+                    int pos = Arrays.asList(0x80, 0x40, 0x20, 0x10).indexOf(b[3] & 0xF0) + 1;
+                    if (pos > 0) to.put("shifter", pos, 1, 4, until); else to.remove("shifter");
+                }
                 return;
             case "2128":
                 if (b.length >= 3) to.put("odometer", (b[0] << 16 | b[1] << 8 | b[2]) / 1.609344, 1, 1_000_000, until);
@@ -244,6 +256,7 @@ public class Obd {
         /** Fault codes by kind: stored, pending, permanent. A kind is missing until the truck has answered. */
         public synchronized Map<String, List<String>> codes() { return new LinkedHashMap<>(codes); }
         synchronized void put(String k, double v, double lo, double hi, long until) { if (v >= lo && v <= hi) all.put(k, new double[]{v, until}); }
+        synchronized void remove(String k) { all.remove(k); }
         public synchronized double get(String k, long now) { double[] v = all.get(k); return v == null || now > v[1] ? Double.NaN : v[0]; }
         public synchronized Map<String, Double> current(long now) {
             Map<String, Double> m = new LinkedHashMap<>();

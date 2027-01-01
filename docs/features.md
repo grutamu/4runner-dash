@@ -163,7 +163,8 @@ Already there from version 0.4: a phone on the radio's Bluetooth shows its song 
 Starts on. The dash reads this project's GitHub releases 30 seconds after starting and every 6 hours, downloads a newer version,
 and checks it against its published checksum. Nothing about the truck is sent.
 
-- It offers each version once, on Home, never while moving or in reverse. After that it waits under Settings, **Install**.
+- It offers each version once, on Home, never while moving or in reverse, nor until GPS says the truck is stopped. After that it
+  waits under Settings, **Install**.
 - Android asks **"Do you want to install an update?"** every time. Android 10 gives an ordinary app no way to skip that.
 - The first time, Android also wants **Allow from this source** switched on for 4Runner Dash. Then go back and tap Install again.
 - **Restart the radio once after replacing version 0.1 or 0.2.** They had no internet permission, and Android 10 keeps blocking the app
@@ -208,7 +209,7 @@ To start FM, use the Radio screen. With the **Now playing** switch off, Home alw
 
 Nothing may cover the backup camera. The radio announces reverse with message `0x9f1c` and through
 `com.tw.service.xt` (callback 6, request 52). On either, both overlays are removed at once, and alerts wait until
-reverse ends. The readout is not drawn at all until the radio has said it is *not* in reverse. Do not use the
+reverse ends. An alert that reverse cut short is shown again. Alerts take turns, 20 seconds each: heat first, then an open door. The readout is not drawn at all until the radio has said it is *not* in reverse. Do not use the
 `revserse_status` system setting: it is set to 1 and was seen stuck there while parked.
 
 ## Sending drives to Grafana

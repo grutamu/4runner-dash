@@ -88,10 +88,10 @@ const ACT = {
   check() { Dash.checkUpdate(); toast('Checking GitHub…'); },
   install() { const m = Dash.installUpdate(); if (m) toast(m); },
 };
-/* A new version is offered once, parked, on the home screen. After that it waits under Settings. */
+/* A new version is offered once, parked, on the home screen. After that it waits under Settings. Without GPS the truck may be moving. */
 function offer() {
   const u = S.state.update, d = S.drive;
-  if (!on('updates') || !u.ready || P().updateSeen === u.version || stage.dataset.screen !== 'home' || !$('#modal').hidden || d.autoIn != null || d.reverse === 1 || d.speed > 5) return;
+  if (!on('updates') || !u.ready || P().updateSeen === u.version || stage.dataset.screen !== 'home' || !$('#modal').hidden || d.autoIn != null || d.reverse === 1 || d.speed == null || d.speed > 5) return;
   put('updateSeen', u.version);
   const m = modal(`<h2>Version ${esc(u.version)} is ready</h2><p class="news">${esc(u.notes)}</p><p>The dash closes for a moment while it installs. Your settings and trips are kept.</p><div class="row2"><button data-no>Later</button><button data-yes class="go">Install</button></div>`);
   $('[data-no]', m).onclick = () => { close(); toast('It is under Settings when you want it.'); }; $('[data-yes]', m).onclick = () => { close(); ACT.install(); };
@@ -147,7 +147,7 @@ function learn() {
 }
 
 /* ---------- trips ---------- */
-const dur = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`;
+const dur = x => { const m = Math.round(x); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 const card = (n, v, u) => `<div><span>${n}</span><b class="${v == null ? 'none' : ''}">${v == null ? '–' : esc(v)}${v == null || !u ? '' : ` <small>${u}</small>`}</b></div>`;
 let tab = 'drives', shownDrive = null, signal = 'speed';
 $('.s-trips .pane').insertAdjacentHTML('afterbegin', '<div class="tabs"><button data-tab="drives">Drives</button><button data-tab="fills">Fill-ups</button></div>');
@@ -388,8 +388,8 @@ D.onTick = () => {
   if (d.autoIn != null) { counting = true; toast(`Phone connected. Opening CarPlay in ${d.autoIn}. Touch the screen to stay here.`); } else if (counting) { counting = false; $('#toast').classList.remove('show'); }
   if (learning) learn();
   const named = Object.values(list('doorNames')).some(n => n !== 'Ignore');
-  $('#s-doors').textContent = !on('doors') ? 'Off' : !named ? 'Not set up' : d.doors.length ? d.doors.map(x => x.replace(' door', '')).join(', ') + ' open' : 'All closed';
-  $('#s-doors').classList.toggle('due', on('doors') && d.doors.length > 0);
+  $('#s-doors').textContent = !on('doors') ? 'Off' : !named ? 'Not set up' : !d.doors ? '–' : d.doors.length ? d.doors.map(x => x.replace(' door', '')).join(', ') + ' open' : 'All closed';
+  $('#s-doors').classList.toggle('due', on('doors') && !!d.doors && d.doors.length > 0);
 };
 D.onTick(); apply(); show(); draw();
 stage.style.visibility = 'visible';

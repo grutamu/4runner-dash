@@ -160,7 +160,7 @@ function livePlots() {
 }
 
 /* ---------- test page ---------- */
-$('#t-alert').onclick = () => say(Dash.alertOverCarplay() ? 'Opening CarPlay. The alert appears in 10 seconds.' : 'Allow "display over other apps", then come back and try again.');
+$('#t-alert').onclick = () => say(Dash.alertOverCarplay() ? 'Opening CarPlay. The alert appears in 10 seconds.' : S.state.overlay ? 'The CarPlay app is not installed' : 'Allow "display over other apps", then come back and try again.');
 $('#t-mark').onclick = () => { Dash.mark(); say('Marked at ' + new Date().toLocaleTimeString()); };
 $('#t-on').onclick = () => say(Dash.radio('on', 0, 0) ? 'Asked the radio to switch to FM.' : 'The radio link is not open.');
 $$('[data-light]').forEach(b => b.onclick = () => say(Dash.radioLight(+b.dataset.light) ? 'Sent. Did the screen change?' : 'The radio did not accept that.'));

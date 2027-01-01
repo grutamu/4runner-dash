@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private App app;
     private WebView web;
     private TwLink.Listener frames;
+    private Volume.Listener volListener;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
@@ -61,7 +62,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Dash");
         web.loadUrl(PAGE);
         setContentView(web);
-        app.volume.listener = v -> js("onVolume", v);
+        volListener = v -> js("onVolume", v);
+        app.volume.listener = volListener;
         frames = f -> { try { js("onFrame", TwLink.json(f)); } catch (org.json.JSONException e) { Log.e("Dash", "frame", e); } };
         app.tw.listeners.add(frames);
         IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
@@ -84,7 +86,7 @@ public class MainActivity extends Activity {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             app.engine.stay();
             waking = app.screen.isOff();
-            if (waking) { app.screen.on(); app.engine.set("touchWakes", "1"); }
+            if (waking) { app.screen.on(); if (!app.screen.isOff()) app.engine.set("touchWakes", "1"); }
         }
         return waking || super.dispatchTouchEvent(e);
     }
@@ -94,13 +96,15 @@ public class MainActivity extends Activity {
         if (has) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
-    @Override protected void onResume() { super.onResume(); web.onResume(); app.engine.overlays.carplay = false; app.engine.openCarplay = this::carplay; app.screen.on(); startForegroundService(new Intent(this, DriveService.class)); }
-    @Override protected void onPause() { super.onPause(); app.engine.openCarplay = null; web.onPause(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); app.engine.overlays.carplay = false; app.engine.overlays.hideReadout(); app.engine.resumed(this::carplay); app.screen.on(); startForegroundService(new Intent(this, DriveService.class)); }
+    @Override protected void onPause() { super.onPause(); app.engine.paused(); web.onPause(); }
     @Override protected void onDestroy() {
         app.tw.listeners.remove(frames);
-        app.volume.listener = null;
+        if (app.volume.listener == volListener) app.volume.listener = null;
         unregisterReceiver(packages);
-        WebView w = web; web = null; w.destroy();
+        WebView w = web; web = null;
+        if (w.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) w.getParent()).removeView(w);
+        w.destroy();
         super.onDestroy();
     }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { startForegroundService(new Intent(this, DriveService.class)); }
@@ -151,8 +155,13 @@ public class MainActivity extends Activity {
             return "data:image/png;base64," + Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
         }
         @JavascriptInterface public boolean open(String id) {
-            app.engine.overlays.carplay = id.startsWith(CARPLAY + "/");
-            return start(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(id)));
+            ComponentName c = id == null ? null : ComponentName.unflattenFromString(id);
+            if (c == null) return false;
+            boolean isCarplay = CARPLAY.equals(c.getPackageName());
+            boolean ok = start(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(c));
+            app.engine.overlays.carplay = ok && isCarplay;
+            if (ok && isCarplay) app.engine.carplayOpened();
+            return ok;
         }
         @JavascriptInterface public boolean openPackage(String p) { return start(getPackageManager().getLaunchIntentForPackage(p)); }
         @JavascriptInterface public boolean carplay() { return MainActivity.this.carplay(); }
@@ -217,7 +226,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean alertOverCarplay() {
             if (!Overlays.allowed(MainActivity.this)) { allowOverlays(); return false; }
-            carplay();
+            if (!carplay()) return false;
             ui.postDelayed(() -> app.engine.alert("Test alert from your dash", "If you can read this over CarPlay, alerts will work."), 10000);
             return true;
         }

@@ -23,6 +23,12 @@ public class LogicTest {
         for (int i = 0; i < 3600; i++) p.fix(i * 1000L, la + r.nextGaussian() * 3 / 111195, lo + r.nextGaussian() * 3 / 111195, Math.abs(r.nextGaussian()) * 0.3, 100 + r.nextGaussian() * 4, 8);
         ok("an hour parked adds almost nothing", p.metres < 60 && !p.worthKeeping());
         ok("parked altitude noise is not a climb", p.climbed < 15);
+        ok("parked fixes advance end for stops, not lastMoved", p.end > 3_500_000 && p.lastMoved < 60_000);
+
+        Trip stop = new Trip(0);
+        for (int i = 0; i <= 10; i++) stop.fix(i * 1000L, la + i * step, lo, 20, 100, 5);
+        for (int i = 11; i <= 1000; i++) stop.fix(i * 1000L, la + 10 * step, lo, 0, 100, 5);
+        ok("lastMoved stays at last movement while parked with GPS", stop.lastMoved == 10_000 && stop.end == 1_000_000);
 
         Trip j = new Trip(0);
         j.fix(0, la, lo, 20, 0, 5); j.fix(1000, la + 1, lo, 20, 0, 5); j.fix(2000, la + 2 * step, lo, 20, 0, 5);
@@ -82,6 +88,9 @@ public class LogicTest {
         ok("6% hill", near(v, 6, 0.3));
         for (int i = 0; i < 80; i++) v = g.add(10, 135.4);
         ok("flat again", near(v, 0, 0.2));
+        for (int i = 0; i < 100; i++) g.add(10, Double.NaN);
+        v = g.add(10, 195.4);
+        ok("altitude gap advances road so grade does not spike", v > 0 && v < 8);
 
         // Equator at 0 longitude: sunrise near 06:00 UTC, sunset near 18:00 UTC.
         long day = 1798502400000L; // 2026-12-29 00:00 UTC
@@ -89,13 +98,29 @@ public class LogicTest {
         ok("sunset within minutes", Rules.daylight(day + 64800000L - 600000, 0, 0) && !Rules.daylight(day + 64800000L + 1200000, 0, 0));
         ok("longitude shifts the day", Rules.daylight(day + 18 * 3600000L, 0, -90) && !Rules.daylight(day + 6 * 3600000L, 0, -90));
         ok("polar night", !Rules.daylight(day + 12 * 3600000L, 80, 0));
+        ok("subsolar midday is day", Rules.daylight(day + 12 * 3600000L, -23.2, 0));
+
+        Rules.KeyOff k = new Rules.KeyOff();
+        ok("a drive goes on through a short stop", !k.off(0) && !k.off(60_000) && !k.on(119_000));
+        ok("and ends two minutes after the key is off", !k.off(200_000) && !k.off(320_000) && k.off(320_001));
+        k = new Rules.KeyOff(); k.off(0); ok("a three minute stop ends it, though the radio slept and heard nothing", k.on(180_000) && !k.on(181_000));
+        k = new Rules.KeyOff(); k.off(0); k.on(100_000); ok("rolling starts the time over", !k.off(150_000) && !k.on(200_000));
+
+        Rules.Turns turns = new Rules.Turns(); Rules.Alert hot = new Rules.Alert("hot", "", 2), door = new Rules.Alert("door", "", 1), fuel = new Rules.Alert("fuel", "", 0), oil = new Rules.Alert("oil", "", 0);
+        ok("no alert, nothing to show", turns.next(false, false) == null); turns.add(fuel); ok("an alert shows at once", turns.next(false, false) == fuel && turns.next(false, true) == null);
+        turns.add(oil); ok("the next one waits for it", turns.next(false, true) == null && turns.next(false, false) == oil);
+        turns.add(hot); ok("heat does not wait", turns.next(false, true) == hot); turns.add(door); ok("and nothing takes its place", turns.next(false, true) == null);
+        ok("then the rest, in order of rank", turns.next(false, false) == door && turns.next(false, false) == oil && turns.next(false, false) == null);
+        turns = new Rules.Turns(); turns.add(hot); turns.add(fuel); ok("none in reverse", turns.next(true, false) == null); ok("none is lost in reverse", turns.next(false, false) == hot && turns.next(false, false) == fuel);
+        turns = new Rules.Turns(); turns.add(hot); turns.next(false, false); turns.cover(true); turns.cover(false); ok("one cut short by reverse comes back once", turns.next(true, false) == null && turns.next(false, false) == hot && turns.next(false, false) == null);
+        turns = new Rules.Turns(); turns.add(fuel); turns.next(false, false); turns.cover(false); ok("one already dismissed does not", turns.next(false, false) == null);
 
         for (String s : new String[]{"http://192.168.1.5:8428", "http://10.0.0.2", "http://172.20.1.1", "http://nas:8428", "http://metrics.lan", "https://example.com/x"})
             ok("upload allowed: " + s, Rules.uploadProblem(s) == null);
-        for (String s : new String[]{"", "example.com", "http://example.com", "http://172.32.0.1", "http://8.8.8.8", "ftp://nas", "http://192.168.1.5.example.com"})
+        for (String s : new String[]{"", "example.com", "http://example.com", "http://172.32.0.1", "http://8.8.8.8", "ftp://nas", "http://192.168.1.5.example.com", "http://192.168.1.5:99999", "https://example.com:0", "http://nas:70000"})
             ok("upload refused: " + s, Rules.uploadProblem(s) != null);
         ok("mpg at 60 mph on 25 g/s of air is 26.6", Math.abs(Rules.mpg(60, 25) - 26.6) < 0.05); ok("standing still is 0 mpg", Rules.mpg(0, 4) == 0);
-        ok("coasting mpg stops at 99", Rules.mpg(60, 2) == 99); ok("no mpg without both readings", Double.isNaN(Rules.mpg(60, Double.NaN)) && Double.isNaN(Rules.mpg(Double.NaN, 25)) && Double.isNaN(Rules.mpg(60, 0)));
+        ok("coasting mpg stops at 99", Rules.mpg(60, 2) == 99); ok("no mpg without both readings or negative speed", Double.isNaN(Rules.mpg(60, Double.NaN)) && Double.isNaN(Rules.mpg(Double.NaN, 25)) && Double.isNaN(Rules.mpg(60, 0)) && Double.isNaN(Rules.mpg(-5, 25)));
         ok("metric line", Rules.metric("volts", 13.5, 5).equals("truck_volts{truck=\"4runner\"} 13.5 5\n") && Rules.metric("volts", Double.NaN, 5).isEmpty());
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         if (failed > 0) System.exit(1);

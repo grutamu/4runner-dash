@@ -24,7 +24,7 @@ class Overlays {
     private LinearLayout strip;
     private String stripCorner = "";
     /** Set when the dash opens CarPlay, cleared when the dash is back on screen or opens something else. */
-    boolean carplay;
+    volatile boolean carplay;
 
     Overlays(Context c) { ctx = c; wm = c.getSystemService(WindowManager.class); }
 
@@ -53,6 +53,9 @@ class Overlays {
         return true;
     }
 
+    /** Whether an alert is on screen. */
+    boolean showing() { return banner != null; }
+
     /** Draw or refresh the readout; called once a second. */
     void readout(boolean show, String corner, String[][] values) {
         if (!show || !carplay || !allowed(ctx)) { strip = (LinearLayout) remove(strip); return; }
@@ -79,6 +82,7 @@ class Overlays {
         for (int i = 0; i < values.length; i++) ((TextView) ((LinearLayout) strip.getChildAt(i)).getChildAt(0)).setText(values[i][0]);
     }
 
+    void hideReadout() { strip = (LinearLayout) remove(strip); }
     void clearForCamera() { banner = remove(banner); strip = (LinearLayout) remove(strip); }
 
     private View remove(View v) { if (v != null) try { wm.removeViewImmediate(v); } catch (RuntimeException ignored) { } return null; }

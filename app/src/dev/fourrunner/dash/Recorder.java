@@ -23,7 +23,8 @@ class Recorder {
     volatile int lines;
 
     Recorder(Context c) {
-        File dir = new File(c.getExternalFilesDir(null), "log");
+        File base = c.getExternalFilesDir(null);
+        File dir = new File(base != null ? base : c.getFilesDir(), "log");
         dir.mkdirs();
         File[] old = dir.listFiles();
         if (old != null && old.length >= KEEP) { // our own older logs only
