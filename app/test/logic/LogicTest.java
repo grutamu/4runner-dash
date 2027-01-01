@@ -100,6 +100,12 @@ public class LogicTest {
         ok("polar night", !Rules.daylight(day + 12 * 3600000L, 80, 0));
         ok("subsolar midday is day", Rules.daylight(day + 12 * 3600000L, -23.2, 0));
 
+        Rules.KeyOff k = new Rules.KeyOff();
+        ok("a drive goes on through a short stop", !k.off(0) && !k.off(60_000) && !k.on(119_000));
+        ok("and ends two minutes after the key is off", !k.off(200_000) && !k.off(320_000) && k.off(320_001));
+        k = new Rules.KeyOff(); k.off(0); ok("a three minute stop ends it, though the radio slept and heard nothing", k.on(180_000) && !k.on(181_000));
+        k = new Rules.KeyOff(); k.off(0); k.on(100_000); ok("rolling starts the time over", !k.off(150_000) && !k.on(200_000));
+
         Rules.Turns turns = new Rules.Turns(); Rules.Alert hot = new Rules.Alert("hot", "", 2), door = new Rules.Alert("door", "", 1), fuel = new Rules.Alert("fuel", "", 0), oil = new Rules.Alert("oil", "", 0);
         ok("no alert, nothing to show", turns.next(false, false) == null); turns.add(fuel); ok("an alert shows at once", turns.next(false, false) == fuel && turns.next(false, true) == null);
         turns.add(oil); ok("the next one waits for it", turns.next(false, true) == null && turns.next(false, false) == oil);

@@ -47,7 +47,7 @@ class Engine {
     private int reverse = -1;
 
     private Trip trip;
-    private long offSince = -1;
+    private final Rules.KeyOff keyOff = new Rules.KeyOff();
     private JSONArray trips, voltLog;
     private boolean voltsDue = true;
     private double pendingMetres;
@@ -56,7 +56,7 @@ class Engine {
     private final List<double[]> profile = new ArrayList<>(), path = new ArrayList<>();
     private double road, profileAt = -1e9;
     private boolean serviceChecked;
-    private final long began = SystemClock.elapsedRealtime();
+    private long began = SystemClock.elapsedRealtime();
     private long ticks;
     private final Rules.Turns alerts = new Rules.Turns();
 
@@ -89,7 +89,8 @@ class Engine {
     /** CarPlay was opened, by hand or by itself, so it must not open again until the next start-up. */
     synchronized void carplayOpened() { autoOpen.cancel(); }
     synchronized void resumed(Runnable open) { openCarplay = open; }
-    synchronized void paused() { openCarplay = null; autoOpen.update(SystemClock.elapsedRealtime(), reverse, false, false); }
+    /** autoOpen hears of it on the next tick. DongleActivity pauses the dash for an instant every 12 s, and that must not start the wait over. */
+    synchronized void paused() { openCarplay = null; }
 
     /* ---------- inputs ---------- */
 
@@ -105,7 +106,10 @@ class Engine {
         if (f.id == 0x24 && b.length >= 2) {
             doors = b[0];
             int now = b[1] & 3; // seen on the truck: 3 running, 0 with the key off
-            if (now != 0 && ignition == 0) { voltsDue = true; autoOpen.arm(); ctx.tailscale.arm(); }
+            if (now != 0 && ignition == 0) {
+                voltsDue = true; autoOpen.arm(); ctx.tailscale.arm(); began = canAt;
+                if (keyOff.on(canAt) && trip != null) finishTrip();
+            }
             ignition = now;
         }
     }
@@ -140,6 +144,7 @@ class Engine {
         if (l.hasBearing() && v > 1.5) bearing = l.getBearing();
         lat = l.getLatitude(); lon = l.getLongitude();
         if (Double.isNaN(v)) return;
+        if (v > 2.2) keyOff.on(up);
         if (trip != null && now - trip.lastMoved > NEW_TRIP_GAP) { trip.end = trip.lastMoved; finishTrip(); }
         if (trip == null && v > 2.2) { trip = new Trip(now); if (!Double.isNaN(volts)) trip.volts(volts); }
         if (trip == null) return;
@@ -178,7 +183,8 @@ class Engine {
         // Only with the key on, as told by the CAN box. Not knowing counts as off, so a parked truck is never kept awake.
         ctx.obd.want(prefs.on("obd") && can && ignition > 0, prefs.get("obdDevice"));
 
-        if (voltsDue && !Double.isNaN(volts)) {
+        // The radio restarts the dash when the key goes off, which is not a start-up. Without a CAN box, take it anyway.
+        if (voltsDue && !Double.isNaN(volts) && (ignition > 0 || ignition < 0 && up - began > 10_000)) {
             voltsDue = false;
             if (prefs.on("battery")) try {
                 JSONObject last = voltLog.optJSONObject(voltLog.length() - 1);
@@ -191,8 +197,7 @@ class Engine {
         if (trip != null && !Double.isNaN(volts)) trip.volts(volts);
         if (trip != null && !Double.isNaN(mpg) && can) trip.mpg = String.valueOf(mpg);
         if (trip != null && now - trip.lastMoved > NEW_TRIP_GAP) { trip.end = trip.lastMoved; finishTrip(); }
-        if (ignition == 0 && can) { if (offSince < 0) offSince = up; if (trip != null && up - offSince > 120_000) finishTrip(); }
-        else offSince = -1;
+        if (ignition == 0 && can && keyOff.off(up) && trip != null) finishTrip();
 
         double low = prefs.num("lowVolts"), miles = prefs.num("rangeMiles");
         if (prefs.on("battery") && lowVolts.update(up, moving && volts < low, volts > low + 0.4))

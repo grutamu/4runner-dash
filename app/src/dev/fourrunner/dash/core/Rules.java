@@ -17,6 +17,19 @@ public class Rules {
         }
     }
 
+    /**
+     * Whether the key was off for long enough to end a drive. The radio sleeps soon after the key goes off and hears nothing
+     * until it is back on, so the time has to count then too. Times must come from a clock that keeps going during sleep.
+     */
+    public static class KeyOff {
+        public static final long HOLD_MS = 120_000;
+        private long since = -1;
+        /** The truck says the key is off. */
+        public boolean off(long now) { if (since < 0) since = now; return now - since > HOLD_MS; }
+        /** The key came on, or the truck is rolling, which starts the time over. */
+        public boolean on(long now) { boolean ended = since >= 0 && now - since > HOLD_MS; since = -1; return ended; }
+    }
+
     /** One alert. A higher rank goes first: 2 for heat, 1 for an open door, 0 for the rest. */
     public static class Alert {
         public final String title, text;
