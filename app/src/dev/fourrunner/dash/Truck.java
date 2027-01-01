@@ -46,7 +46,7 @@ class Truck {
         try { return s == null ? new JSONObject() : new JSONObject(s); } catch (JSONException e) { return new JSONObject(); }
     }
 
-    /** Once a second. The heat alerts come last, so nothing else can replace them on screen. */
+    /** Once a second. Heat alerts rank above all others. */
     void step(long now, long up) {
         try { fillUps(now, up); faults(now, up); } catch (JSONException e) { Log.e("Dash", "truck", e); }
         if (prefs.on("tireWatch")) {
@@ -56,9 +56,9 @@ class Truck {
         }
         double c = obd.get("coolant"), t = obd.get("transPan"), maxC = prefs.num("coolantMax"), maxT = prefs.num("transMax");
         if (prefs.on("hotTrans") && hotTrans.update(up, t >= maxT, t < maxT - 10))
-            engine.alert(String.format(Locale.US, "Transmission is hot: %.0f°F", t), "Ease off. If it keeps climbing, stop somewhere safe and let it idle in Park.");
+            engine.alert(String.format(Locale.US, "Transmission is hot: %.0f°F", t), "Ease off. If it keeps climbing, stop somewhere safe and let it idle in Park.", 2);
         if (prefs.on("hotCoolant") && hotCoolant.update(up, c >= maxC, c < maxC - 10))
-            engine.alert(String.format(Locale.US, "Engine is hot: %.0f°F", c), "Stop somewhere safe and turn it off. Do not open the radiator cap.");
+            engine.alert(String.format(Locale.US, "Engine is hot: %.0f°F", c), "Stop somewhere safe and turn it off. Do not open the radiator cap.", 2);
     }
 
     /* ---------- tires ---------- */

@@ -17,6 +17,36 @@ public class Rules {
         }
     }
 
+    /** One alert. A higher rank goes first: 2 for heat, 1 for an open door, 0 for the rest. */
+    public static class Alert {
+        public final String title, text;
+        final int rank;
+        public Alert(String title, String text, int rank) { this.title = title; this.text = text; this.rank = rank; }
+    }
+
+    /**
+     * Each alert is raised only once, so none may be lost: one is on screen at a time and none in reverse. A higher rank may
+     * take the place of a lower one, which then comes back, as does one that was cut short by selecting reverse.
+     */
+    public static class Turns {
+        private final java.util.List<Alert> waiting = new java.util.ArrayList<>();
+        private Alert shown;
+        public void add(Alert a) { insert(a, a.rank); }
+        /** In front of everything ranked below this. */
+        private void insert(Alert a, int rank) { int i = 0; while (i < waiting.size() && waiting.get(i).rank >= rank) i++; waiting.add(i, a); }
+        /** What to put on screen now, or null to leave things as they are. */
+        public Alert next(boolean reverse, boolean showing) {
+            if (!showing) shown = null;
+            if (reverse || waiting.isEmpty() || shown != null && waiting.get(0).rank <= shown.rank) return null;
+            Alert was = shown;
+            shown = waiting.remove(0);
+            if (was != null) insert(was, was.rank + 1);
+            return shown;
+        }
+        /** Reverse was selected, so the screen is being cleared. */
+        public void cover(boolean showing) { if (showing && shown != null) insert(shown, shown.rank + 1); shown = null; }
+    }
+
     /**
      * When to open CarPlay by itself: once per start-up, when AutoKit says a phone is connected to it. Without a phone it
      * never opens, so someone using the radio or Bluetooth is left alone.

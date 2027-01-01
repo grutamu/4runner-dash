@@ -100,6 +100,15 @@ public class LogicTest {
         ok("polar night", !Rules.daylight(day + 12 * 3600000L, 80, 0));
         ok("subsolar midday is day", Rules.daylight(day + 12 * 3600000L, -23.2, 0));
 
+        Rules.Turns turns = new Rules.Turns(); Rules.Alert hot = new Rules.Alert("hot", "", 2), door = new Rules.Alert("door", "", 1), fuel = new Rules.Alert("fuel", "", 0), oil = new Rules.Alert("oil", "", 0);
+        ok("no alert, nothing to show", turns.next(false, false) == null); turns.add(fuel); ok("an alert shows at once", turns.next(false, false) == fuel && turns.next(false, true) == null);
+        turns.add(oil); ok("the next one waits for it", turns.next(false, true) == null && turns.next(false, false) == oil);
+        turns.add(hot); ok("heat does not wait", turns.next(false, true) == hot); turns.add(door); ok("and nothing takes its place", turns.next(false, true) == null);
+        ok("then the rest, in order of rank", turns.next(false, false) == door && turns.next(false, false) == oil && turns.next(false, false) == null);
+        turns = new Rules.Turns(); turns.add(hot); turns.add(fuel); ok("none in reverse", turns.next(true, false) == null); ok("none is lost in reverse", turns.next(false, false) == hot && turns.next(false, false) == fuel);
+        turns = new Rules.Turns(); turns.add(hot); turns.next(false, false); turns.cover(true); turns.cover(false); ok("one cut short by reverse comes back once", turns.next(true, false) == null && turns.next(false, false) == hot && turns.next(false, false) == null);
+        turns = new Rules.Turns(); turns.add(fuel); turns.next(false, false); turns.cover(false); ok("one already dismissed does not", turns.next(false, false) == null);
+
         for (String s : new String[]{"http://192.168.1.5:8428", "http://10.0.0.2", "http://172.20.1.1", "http://nas:8428", "http://metrics.lan", "https://example.com/x"})
             ok("upload allowed: " + s, Rules.uploadProblem(s) == null);
         for (String s : new String[]{"", "example.com", "http://example.com", "http://172.32.0.1", "http://8.8.8.8", "ftp://nas", "http://192.168.1.5.example.com", "http://192.168.1.5:99999", "https://example.com:0", "http://nas:70000"})

@@ -58,7 +58,7 @@ class Engine {
     private boolean serviceChecked;
     private final long began = SystemClock.elapsedRealtime();
     private long ticks;
-    private String[] waiting; // an alert held back while in reverse
+    private final Rules.Turns alerts = new Rules.Turns();
 
     final Truck truck;
     private final Rules.AutoOpen autoOpen = new Rules.AutoOpen();
@@ -120,12 +120,13 @@ class Engine {
     synchronized void setReverse(int v) {
         reverse = v == 0 ? 0 : 1;
         if (reverse == 1) {
+            alerts.cover(overlays.showing());
             overlays.clearForCamera();
             ctx.screen.on();
             ctx.carplay.want(false);
             autoOpen.update(SystemClock.elapsedRealtime(), 1, openCarplay != null, false);
         } // at once, not on the next tick
-        else if (waiting != null) { String[] w = waiting; waiting = null; alert(w[0], w[1]); }
+        else showAlert();
     }
 
     synchronized boolean notInReverse() { return reverse == 0; }
@@ -199,10 +200,11 @@ class Engine {
         if (prefs.on("range") && lowRange.update(up, can && range > 0 && range <= miles, can && range > miles + 20))
             alert("About " + (int) range + " miles of fuel left", "Your low range alert is set to " + (int) miles + " miles.");
         List<String> open = can ? openDoors() : java.util.Collections.emptyList();
-        if (prefs.on("doors") && doorOpen.update(up, can && moving && !open.isEmpty(), can && open.isEmpty())) alert(open.get(0) + " is open", "Pull over when it is safe and close it.");
+        if (prefs.on("doors") && doorOpen.update(up, can && moving && !open.isEmpty(), can && open.isEmpty())) alert(open.get(0) + " is open", "Pull over when it is safe and close it.", 1);
         if (trip != null && ignition != 0) truck.record(trip.start, now, speed * MPH, volts, alt / FOOT, instant);
         truck.step(now, up);
         if (!serviceChecked && up - began > 60_000) { serviceChecked = true; checkService(); }
+        showAlert();
 
         if (autoOpen.update(up, reverse, openCarplay != null, ctx.carplay.phone()) && prefs.on("autoCarplay")) openCarplay.run();
         ctx.carplay.want(prefs.on("autoCarplay") && autoOpen.clear(up));
@@ -242,10 +244,13 @@ class Engine {
 
     private String obdMetric(String name, String reading, long now) { return Rules.metric(name, ctx.obd.get(reading), now); }
 
-    synchronized void alert(String title, String text) {
-        if (reverse == 1) { waiting = new String[]{title, text}; return; }
+    void alert(String title, String text) { alert(title, text, 0); }
+    synchronized void alert(String title, String text, int rank) { alerts.add(new Rules.Alert(title, text, rank)); showAlert(); }
+    private void showAlert() {
+        Rules.Alert a = alerts.next(reverse == 1, overlays.showing());
+        if (a == null) return;
         ctx.screen.on();
-        overlays.alert(title, text);
+        overlays.alert(a.title, a.text);
     }
 
     /* ---------- trips ---------- */

@@ -53,6 +53,9 @@ class Overlays {
         return true;
     }
 
+    /** Whether an alert is on screen. */
+    boolean showing() { return banner != null; }
+
     /** Draw or refresh the readout; called once a second. */
     void readout(boolean show, String corner, String[][] values) {
         if (!show || !carplay || !allowed(ctx)) { strip = (LinearLayout) remove(strip); return; }
