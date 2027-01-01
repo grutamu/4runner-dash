@@ -14,6 +14,7 @@ public class App extends Application {
     ObdLink obd;
     CarPlayLink carplay;
     Dongle dongle;
+    DongleLink link;
     Tailscale tailscale;
 
     @Override public void onCreate() {
@@ -25,6 +26,7 @@ public class App extends Application {
         obd = new ObdLink(this, log);
         carplay = new CarPlayLink(this, log);
         dongle = new Dongle(this);
+        link = new DongleLink(this, log, dongle);
         tailscale = new Tailscale(this, log);
         engine = new Engine(this, car);
         tw.listeners.add(engine::frame);

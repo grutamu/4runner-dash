@@ -90,7 +90,9 @@ The camera is an ordinary screen (`com.tw.reverse/.ReverseActivity`), so whateve
 (`InsertBoxAutoStart`) is fixed to on in its code, with no setting.
 
 `DongleActivity` in the dash takes the dongle instead, with no window. The camera screen closes its picture when
-anything pauses it and reopens it on return, so expect one short blink when the dongle connects.
+anything pauses it and reopens it on return, so expect one short blink when the dongle connects. On 2026-12-30 the dongle was seen
+reconnecting every 11-12 seconds while AutoKit was closed, so that blink could repeat. The dash now
+[keeps the dongle awake](features.md#keep-the-carplay-dongle-awake) to stop that; not tried in the truck.
 
 **Installing it**, parked:
 

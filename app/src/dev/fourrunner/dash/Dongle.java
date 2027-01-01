@@ -18,7 +18,7 @@ class Dongle {
     private final Context ctx;
     Dongle(Context c) { ctx = c; }
 
-    private UsbDevice find() {
+    UsbDevice find() {
         UsbManager m = ctx.getSystemService(UsbManager.class);
         if (m == null) return null;
         for (UsbDevice d : m.getDeviceList().values())
