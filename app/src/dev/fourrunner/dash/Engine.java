@@ -384,7 +384,7 @@ class Engine {
     synchronized JSONObject json() throws JSONException {
         JSONArray prof = new JSONArray();
         for (double[] p : profile) prof.put(new JSONArray().put(Math.round((road - p[0]) / MILE * 100) / 100.0).put(Math.round(p[1] / FOOT)));
-        JSONArray open = new JSONArray(canAt >= 0 && SystemClock.elapsedRealtime() - canAt < 10_000 ? openDoors() : java.util.Collections.emptyList());
+        Object open = canAt >= 0 && SystemClock.elapsedRealtime() - canAt < 10_000 ? new JSONArray(openDoors()) : JSONObject.NULL; // a quiet truck's doors are not known
         JSONObject out = new JSONObject().put("speed", num(speed * MPH)).put("alt", num(alt / FOOT)).put("bearing", num(bearing)).put("grade", num(grade))
             .put("volts", num(volts)).put("mpgNow", num(instant)).put("ignition", ignition).put("reverse", reverse).put("doorBits", doors).put("doors", open)
             .put("day", Double.isNaN(lat) ? JSONObject.NULL : (Object) Rules.daylight(System.currentTimeMillis(), lat, lon))

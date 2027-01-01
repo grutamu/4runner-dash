@@ -83,7 +83,7 @@ if (location.search.includes('check')) (async () => {
   click('[data-act="doors"]'); click('[data-door="Driver door"]'); ok('door needs to be open first', prefs.doorNames === '{}');
   drive.doorBits = 0x40; await wait(1100); click('[data-door="Driver door"]'); ok('learns a door', prefs.doorNames === '{"6":"Driver door"}');
   drive.doorBits = 0x60; await wait(1100); click('[data-door="Hood"]'); ok('ignores two at once', prefs.doorNames === '{"6":"Driver door"}'); click('#modal [data-no]');
-  drive.doors = ['Driver door']; menu('truck'); await wait(1100); ok('truck screen shows the door', txt('#s-doors') === 'Driver open'); drive.doors = []; await wait(1100); ok('all closed', txt('#s-doors') === 'All closed');
+  drive.doors = ['Driver door']; menu('truck'); await wait(1100); ok('truck screen shows the door', txt('#s-doors') === 'Driver open'); drive.doors = []; await wait(1100); ok('all closed', txt('#s-doors') === 'All closed'); drive.doors = null; await wait(1100); ok('does not say closed when the truck is quiet', txt('#s-doors') === '–'); drive.doors = [];
 
   menu('data'); await wait(80); ok('no adapter readings while it is off', txt('#l-obd') === 'Off' && !$('[data-v=rpm]') && !/rpm/.test(txt('#plots')));
   menu('settings'); await wait(80); click('[data-sw="obd"]'); ok('turning the adapter on asks for one', !$('#modal').hidden && /Nothing is paired/.test(txt('#obdmsg')));

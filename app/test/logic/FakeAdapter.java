@@ -16,7 +16,7 @@ class FakeAdapter {
     /** Keyed by computer and request, such as "7E0 2182". The tire computer is "750+2A". Anything missing gets NO DATA. */
     final Map<String, String> truck = new HashMap<>();
     volatile String id = "OBDLink MX+ r3.2.1", power = SUMMARY;
-    /** As the truck's OBDLink MX+ printed it on 2026-12-30. The > near the end is part of the text, not a prompt. */
+    /** From the truck's own OBDLink MX+ up to the >, where the app used to stop reading. The rest is from OBDLink's manual. */
     static final String SUMMARY = "CTRL MODE:  NATIVE\rPWR_CTRL:   LOW PWR = LOW\rUART SLEEP: ON,  600 s\rUART WAKE:  ON,  0-0 us\rEXT INPUT:  LOW = SLEEP\r"
         + "EXT SLEEP:  OFF, LOW FOR 3000 ms\rEXT WAKE:   ON,  HIGH FOR 40 ms\rVL SLEEP:   ON,  <13.00V FOR 10800 s\rVL WAKE:    OFF, >13.20V FOR 1 s\rVCHG WAKE:  OFF, 0.20V IN 1000 ms";
     volatile boolean mute, notAnAdapter, oldSoftware;
