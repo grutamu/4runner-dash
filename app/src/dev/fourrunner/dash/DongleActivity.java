@@ -11,7 +11,7 @@ import android.os.Bundle;
  * Android opens whichever app is chosen for a USB device. When that was AutoKit it opened full screen a few
  * seconds after start-up, on top of the backup camera, and it has no setting to stop that. This has no window
  * and finishes at once. It must stay that way: the camera screen turns its picture off while anything is in
- * front of it.
+ * front of it. DongleLink then keeps the dongle awake, so that this is not opened again every 12 seconds.
  */
 public class DongleActivity extends Activity {
     @Override protected void onCreate(Bundle b) {

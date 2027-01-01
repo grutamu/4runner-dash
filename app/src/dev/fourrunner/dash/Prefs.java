@@ -15,6 +15,7 @@ class Prefs {
             {"readout", "0"}, {"readoutCorner", "br"},
             // Starts AutoKit and opens it by itself, so it also starts off until checked against the backup camera.
             {"autoCarplay", "0"},
+            {"dongleLink", "1"},   // stops the CarPlay dongle from restarting every 12 s; see DongleLink
             {"nowPlaying", "1"},
             {"autoDim", "1"}, {"brightDay", ""}, {"brightNight", ""}, {"touchWakes", "0"},
             {"battery", "1"}, {"lowVolts", "12.8"},

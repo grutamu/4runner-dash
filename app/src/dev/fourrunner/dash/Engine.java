@@ -87,7 +87,7 @@ class Engine {
     /** The driver touched the dash, so leave them where they are. */
     synchronized void stay() { autoOpen.touch(); }
     /** CarPlay was opened, by hand or by itself, so it must not open again until the next start-up. */
-    synchronized void carplayOpened() { autoOpen.cancel(); }
+    synchronized void carplayOpened() { autoOpen.cancel(); ctx.link.carplayOpened(); }
     synchronized void resumed(Runnable open) { openCarplay = open; }
     /** autoOpen hears of it on the next tick. DongleActivity pauses the dash for an instant every 12 s, and that must not start the wait over. */
     synchronized void paused() { openCarplay = null; }
@@ -211,8 +211,9 @@ class Engine {
         if (!serviceChecked && up - began > 60_000) { serviceChecked = true; checkService(); }
         showAlert();
 
-        if (autoOpen.update(up, reverse, openCarplay != null, ctx.carplay.phone()) && prefs.on("autoCarplay")) openCarplay.run();
+        if (autoOpen.update(up, reverse, openCarplay != null, ctx.carplay.phone() || ctx.link.phone()) && prefs.on("autoCarplay")) openCarplay.run();
         ctx.carplay.want(prefs.on("autoCarplay") && autoOpen.clear(up));
+        ctx.link.want(prefs.on("dongleLink"), openCarplay != null); // in reverse too: it opens nothing, and stops the dongle from restarting
         ctx.screen.tick(up, prefs.on("touchWakes"));
         if (!Double.isNaN(lat)) {
             Boolean day = Rules.daylight(now, lat, lon);

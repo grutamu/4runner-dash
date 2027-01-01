@@ -188,6 +188,34 @@ also cuts off remote access to the radio. When there is internet but no VPN, the
 
 How a change becomes a release: [the ship-change skill](../.claude/skills/ship-change/SKILL.md).
 
+## Keep the CarPlay dongle awake
+
+Starts on. The dongle restarts itself about 11 seconds after the last app stopped talking to it. Once the dash became its chosen app
+it did that every 11-12 seconds whenever CarPlay was closed (seen on the 2026-12-30 drive), and each time Android opens
+`DongleActivity`, which may blink the backup camera. The dash now tells the dongle "still here" every 2 seconds.
+
+- **AutoKit still runs CarPlay.** The [published AutoKit code](https://github.com/lvalen91/CPC200-CCPA_resources/tree/main/carlinkit/autokit) takes the dongle by force when it opens, and the dash then lets go. If
+  it has not been taken 10 seconds after CarPlay was opened, the dash lets go anyway.
+- The dash never takes the dongle by force, and never asks for permission to use it. It takes it back once CarPlay has released it.
+- It opens nothing on screen and keeps going in reverse, which is when a restart would do harm.
+- If the dongle says a phone is connected, **Start in CarPlay** uses that too. It may not say so unless a CarPlay session has been
+  asked for, which the dash does not do yet: the phone's sound would have nowhere to go.
+- The log notes what the dongle sends under `"src":"dongle"`: kinds and lengths only, never names or addresses.
+
+This is the first step towards CarPlay inside the dash, without AutoKit. Picture, touch, sound and microphone are not built. The
+messages were worked out by [node-CarPlay](https://github.com/rhysmorgan134/node-CarPlay) and
+[CPC200-CCPA_resources](https://github.com/lvalen91/CPC200-CCPA_resources).
+
+**Not tried in the truck**, only against a pretend dongle. Check, parked:
+
+1. Close CarPlay and restart the radio. After a minute Settings should say "Connected", and the log should have one `attached`, not one
+   every 12 seconds.
+2. Open CarPlay. It must connect as before. Play music, go Home, and wait a minute: it must keep playing.
+3. With CarPlay closed, select reverse for 30 seconds: the camera must not blink.
+4. Leave CarPlay closed with your phone nearby and play music on it. If the phone joins CarPlay by itself and goes silent, note it.
+
+If CarPlay does not connect, turn this switch off.
+
 ## Home shows what is playing
 
 Not yet installed or tested in the truck. Before this, Home fell back to the FM panel whenever no other app reported a song.

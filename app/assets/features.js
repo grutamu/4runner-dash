@@ -44,6 +44,7 @@ const CORNERS = {br: 'Bottom right', bl: 'Bottom left', tr: 'Top right', tl: 'To
 const step = (k, unit, by, lo, hi, dp = 0) => `<span class="step"><button data-step="${k},${-by},${lo},${hi},${dp}" aria-label="Less">−</button><b>${num(k).toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})} ${unit}</b><button data-step="${k},${by},${lo},${hi},${dp}" aria-label="More">+</button></span>`;
 const ROWS = [
   ['autoCarplay', 'Start in CarPlay', 'Opens when a phone connects to CarPlay. Never without one, and never in reverse'],
+  ['dongleLink', 'Keep the CarPlay dongle awake', 'Stops it from restarting while CarPlay is closed'],
   ['nowPlaying', 'Now playing', 'Home shows the song from other apps, and the radio only while it plays', () => S.state && S.state.playing.allowed ? '' : '<button data-act="allowPlaying">Allow</button>'],
   ['autoDim', 'Day and night brightness', 'Remembers one level for day and one for night', () => S.state && S.state.canDim ? '' : '<button data-act="allowBrightness">Allow</button>'],
   ['readout', 'Readout over CarPlay', 'Speed, battery and elevation. Hides in reverse', () => `<button data-act="corner">${CORNERS[P().readoutCorner]}</button>`],
@@ -67,7 +68,7 @@ const ROWS = [
   ['tailscale', 'Keep Tailscale connected', 'Starts it again after the radio has slept'],
   ['updates', 'Automatic updates', 'Gets new versions from GitHub and asks before installing', () => S.state && S.state.update.ready ? '<button data-act="install" class="go">Install</button>' : '<button data-act="check">Check now</button>'],
 ];
-const about = (k, d) => k === 'autoCarplay' && on(k) ? carplayText() : k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'tailscale' && on(k) ? tailscaleText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
+const about = (k, d) => k === 'autoCarplay' && on(k) ? carplayText() : k === 'dongleLink' && on(k) ? dongleText() : k === 'upload' && on(k) ? S.drive.upload : k === 'obd' && on(k) ? adapterText() : k === 'tailscale' && on(k) ? tailscaleText() : k === 'updates' && on(k) && S.state ? S.state.update.text : d;
 function settings() {
   const o = S.state && !S.state.overlay ? '<div class="set warn"><div><b>Alerts cannot show over CarPlay yet</b><span>Android needs your permission for that</span></div><button data-act="allow">Allow</button></div>' : '';
   const usb = S.state && S.state.dongle === 'other' ? '<div class="set warn"><div><b>CarPlay can open by itself, even over the backup camera</b><span>Android gives the CarPlay dongle to another app. Tap Fix, tick the “always” box, then OK</span></div><button data-act="dongle">Fix</button></div>' : '';
@@ -100,6 +101,9 @@ let wasReady = false, wasDongle = '';
 /* What AutoKit, the CarPlay app, says about itself. The dash asks only while this is switched on and the truck is not in reverse. */
 function carplayText() { return {phone: 'A phone is connected to CarPlay', dongle: 'Ready. Opens when a phone connects to CarPlay', idle: 'AutoKit is not using the CarPlay dongle. Open CarPlay once and allow it',
   refused: 'AutoKit on this radio does not answer, so CarPlay will not open by itself'}[S.state && S.state.carplay] || 'Checking the CarPlay app…'; }
+/* The dongle itself. AutoKit takes it over while CarPlay is open. */
+function dongleText() { return {held: 'Connected', phone: 'Connected, and a phone is connected to it', carplay: 'In use by CarPlay', none: 'The dongle is not plugged in',
+  other: 'Android gives the dongle to another app. Tap Fix above', lost: 'Lost it. Trying again…'}[S.state && S.state.dongleLink] || 'Checking…'; }
 function tailscaleText() { return {up: 'Connected', down: 'Not connected. Starting it…', offline: 'Waiting for the internet', missing: 'Tailscale is not on this radio',
   failed: 'It will not start. Open Tailscale and check that it is signed in'}[S.state && S.state.tailscale] || 'Checking…'; }
 /* A Bluetooth OBD-II adapter. Android does the pairing; here it is only chosen. */
@@ -381,7 +385,7 @@ D.onTick = () => {
   if (s === 'phone') phone();
   song(); quick(); adapters(); if (s === 'truck') tires(); else swap = null;
   if (s === 'service' && $('#codes') && $('#codes').dataset.v !== JSON.stringify(d.codes)) { $('#codes').dataset.v = JSON.stringify(d.codes); $('#codes').innerHTML = codes(); }
-  if (s === 'settings') ['autoCarplay', 'obd', 'upload', 'tailscale', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
+  if (s === 'settings') ['autoCarplay', 'dongleLink', 'obd', 'upload', 'tailscale', 'updates'].forEach(k => { const e = $(`[data-about="${k}"]`); if (e && on(k)) e.textContent = about(k); });
   if (S.state.dongle !== wasDongle) { wasDongle = S.state.dongle; if (s === 'settings') settings(); }
   if (S.state.update.ready !== wasReady) { wasReady = S.state.update.ready; if (s === 'settings') settings(); }
   offer();
