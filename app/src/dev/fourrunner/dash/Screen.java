@@ -35,6 +35,7 @@ class Screen {
     boolean off() {
         if (!app.engine.notInReverse() || !app.volume.call(Volume.SCREEN_OFF)) return false;
         wake = false; offAt = SystemClock.elapsedRealtime();
+        if (!app.engine.notInReverse()) { on(); return false; } // selected while the radio was being asked
         return true;
     }
     void on() { if (offAt < 0) return; wake = true; if (app.volume.call(Volume.SCREEN_ON)) offAt = -1; }

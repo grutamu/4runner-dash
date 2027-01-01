@@ -61,8 +61,8 @@ class TwLink {
             for (byte x : (byte[]) m.obj) b.append(b.length() > 0 ? " " : "").append(String.format("%02X", x & 0xff));
             data = b.toString();
         } else if (m.obj != null) data = m.obj.toString();
-        // For CAN, presets and tuner messages arg1 says which value this is. Elsewhere keep the latest only.
-        long key = ((long) m.what << 16) | (m.arg1 & 0xffff);
+        // For most messages arg1 says which value this is. For reverse it is the value, so that one is kept once and every change is logged.
+        long key = ((long) m.what << 16) | (m.what == REVERSE ? 0 : m.arg1 & 0xffff);
 
         long now = System.currentTimeMillis();
         Frame copy;
@@ -70,11 +70,11 @@ class TwLink {
             Frame f = frames.get(key);
             boolean fresh = f == null;
             if (fresh) { f = new Frame(); f.what = m.what; f.id = m.arg1; if (frames.size() < 400) frames.put(key, f); }
-            if (fresh || !data.equals(f.data) || (m.what != CAN && m.arg2 != f.arg2)) {
+            if (fresh || f.id != m.arg1 || !data.equals(f.data) || (m.what != CAN && m.arg2 != f.arg2)) {
                 f.changed = now;
                 log.write("tw", String.format("%X/%X", m.what, m.arg1), m.arg2 + "|" + data);
             }
-            f.data = data; f.arg2 = m.arg2; f.at = now; f.count++;
+            f.id = m.arg1; f.data = data; f.arg2 = m.arg2; f.at = now; f.count++;
             copy = f.copy();
         }
         for (Listener l : new java.util.ArrayList<>(listeners)) l.onFrame(copy);
