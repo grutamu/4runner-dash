@@ -96,6 +96,7 @@ public class ObdTest {
         Obd o = new Obd(a.toApp, a.fromApp, notes::put);
         Obd.Readings r = new Obd.Readings();
         o.open();
+        ok("keeps the whole sleep summary, which has a > in it", notes.get("sleep").equals(FakeAdapter.SUMMARY));
         ok("knows which adapter it is", o.device.equals("OBDLink MX+ r3.2.1")); ok("knows it sleeps after 10 minutes", o.sleep == 10);
         run(o, r, 0, 3000);
         ok("engine 800 rpm", r.get("rpm", 3000) == 800); ok("speed 100 km/h is 62.1 mph", near(r.get("speed", 3000), 62.137));
@@ -104,6 +105,7 @@ public class ObdTest {
         ok("transmission 88 C and 98 C", near(r.get("transPan", 3000), 190.4) && near(r.get("transConverter", 3000), 208.4));
         ok("third gear, locked up", r.get("gear", 3000) == 3 && r.get("lockup", 3000) == 1); ok("outside -10 C is 14 F", near(r.get("outside", 3000), 14));
         ok("fuel from the gauge computer", near(r.get("fuel", 3000), 12.55)); ok("odometer in miles", near(r.get("odometer", 3000), 135_000 / 1.609344));
+        ok("the first request gets its own answer", notes.get("raw 010C0D").equals("410C0C800D64"));
         ok("raw replies are kept", notes.get("raw 2182").equals("61828000" + "8A00"));
         ok("sent nothing outside the list", Obd.allowed().containsAll(a.heard));
 

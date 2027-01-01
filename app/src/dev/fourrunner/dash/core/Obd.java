@@ -87,7 +87,6 @@ public class Obd {
     }
 
     public void open() throws IOException {
-        while (in.available() > 0) in.read(); // left over from an earlier connection
         for (String s : SETUP) if (!send(s).contains("OK") && !s.equals("ATWS")) throw new IOException("That device does not answer like an OBD adapter");
         String id = send("STDI").trim();
         device = id.contains("?") ? "" : id.split("[\\r\\n]")[0].trim();
@@ -135,6 +134,7 @@ public class Obd {
 
     private String send(String cmd) throws IOException {
         if (!ALLOWED.contains(cmd)) throw new IllegalArgumentException("not a read request: " + cmd);
+        while (in.available() > 0) in.read(); // anything left over would be taken for this answer, and every later one would be off by one
         out.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII)); out.flush();
         StringBuilder s = new StringBuilder();
         long end = System.nanoTime() + REPLY_MS * 1_000_000;
@@ -142,7 +142,8 @@ public class Obd {
             while (in.available() > 0) {
                 int c = in.read();
                 if (c < 0) throw new IOException("The adapter disconnected");
-                if (c == '>') return s.toString();
+                // The prompt. OBDLink's sleep summary also has one inside a line, "VL WAKE: OFF, >13.20V FOR 1 s".
+                if (c == '>' && (s.length() == 0 || s.charAt(s.length() - 1) != ' ')) return s.toString();
                 if (c != 0 && s.length() < 4000) s.append((char) c);
             }
             if (System.nanoTime() - end > 0) throw new IOException("The adapter stopped answering");
