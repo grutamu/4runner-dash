@@ -28,6 +28,7 @@ class ObdLink {
     private final Recorder log;
     private final Object lock = new Object();
     private final Obd.Readings readings = new Obd.Readings();
+    private final Thread worker;
     private boolean want, switchedOn;
     private String address = "";
     private BluetoothSocket socket;
@@ -38,11 +39,12 @@ class ObdLink {
 
     ObdLink(Context c, Recorder log) {
         this.log = log;
-        Thread t = new Thread(this::run, "obd"); t.setDaemon(true); t.start();
+        worker = new Thread(this::run, "obd"); worker.setDaemon(true); worker.start();
     }
 
     /** Called once a second. Anything but "on, same adapter" ends the current connection at once. */
     void want(boolean on, String addr) {
+        addr = addr == null ? "" : addr;
         synchronized (lock) {
             if (on == want && addr.equals(address)) return;
             want = on; address = addr;
@@ -54,6 +56,7 @@ class ObdLink {
         synchronized (lock) {
             if (socket != null) try { socket.close(); } catch (IOException ignored) { }
             socket = null;
+            if (Thread.currentThread() != worker) worker.interrupt();
         }
     }
 
@@ -65,27 +68,36 @@ class ObdLink {
                 while (!want) { state = "waiting"; switchedOn = false; wait = FIRST_WAIT; pause(0); }
                 addr = address;
             }
+            Thread.interrupted(); // clear any interrupt left over from an earlier hangUp()
             long began = SystemClock.elapsedRealtime();
             try { session(addr); }
             catch (IOException | RuntimeException e) {
-                if (!state.equals("unpaired")) { state = "problem"; text = e.getMessage() == null ? "The adapter did not connect" : e.getMessage(); }
+                boolean active;
+                synchronized (lock) { active = want && addr.equals(address); }
+                if (active && !state.equals("unpaired")) { state = "problem"; text = e.getMessage() == null ? "The adapter did not connect" : e.getMessage(); }
                 log.write("obd", "ended", String.valueOf(e.getMessage()));
                 Log.i("Dash", "obd: " + e);
             }
             hangUp();
             readings.clear();
+            sleep = -1;
             if (SystemClock.elapsedRealtime() - began > LONGEST_WAIT) wait = FIRST_WAIT; // it had been working
-            synchronized (lock) { if (want && addr.equals(address)) pause(wait); }
-            wait = Math.min(LONGEST_WAIT, wait * 2);
+            boolean same;
+            synchronized (lock) {
+                same = want && addr.equals(address);
+                if (same) pause(wait);
+            }
+            wait = same ? Math.min(LONGEST_WAIT, wait * 2) : FIRST_WAIT;
         }
     }
     private void pause(long ms) { try { lock.wait(ms); } catch (InterruptedException ignored) { } }
 
     private void session(String addr) throws IOException {
-        state = "connecting"; text = "";
+        state = "connecting"; text = ""; name = ""; sleep = -1;
         BluetoothAdapter radio = BluetoothAdapter.getDefaultAdapter();
         if (radio == null) throw new IOException("This radio has no Bluetooth that apps can use");
         if (!radio.isEnabled()) {
+            if (radio.getState() == BluetoothAdapter.STATE_TURNING_ON) throw new IOException("Turning on Bluetooth");
             // Some Topway radios start with this one off. Turn it on once per drive, and leave it alone if it goes off again.
             if (!switchedOn) { switchedOn = true; radio.enable(); throw new IOException("Turning on Bluetooth"); }
             throw new IOException("Bluetooth is off in Android's settings");
@@ -94,7 +106,7 @@ class ObdLink {
         if (d == null) { state = "unpaired"; throw new IOException("No adapter is paired"); }
         name = label(d);
         BluetoothSocket s = d.createRfcommSocketToServiceRecord(SERIAL);
-        synchronized (lock) { if (!want) { s.close(); return; } socket = s; }
+        synchronized (lock) { if (!want || !addr.equals(address)) { s.close(); return; } socket = s; }
         try { s.connect(); } catch (IOException e) { throw new IOException("Could not reach " + name); }
         Obd obd = new Obd(s.getInputStream(), s.getOutputStream(), (k, v) -> log.write("obd", k, v));
         obd.open();
@@ -112,7 +124,9 @@ class ObdLink {
 
     /** The chosen adapter, or the first paired OBDLink if none was chosen. */
     private static BluetoothDevice pick(BluetoothAdapter radio, String addr) {
-        for (BluetoothDevice d : radio.getBondedDevices())
+        java.util.Set<BluetoothDevice> bonded = radio.getBondedDevices();
+        if (bonded == null) return null;
+        for (BluetoothDevice d : bonded)
             if (addr.isEmpty() ? label(d).startsWith("OBDLink") : d.getAddress().equals(addr)) return d;
         return null;
     }
@@ -124,7 +138,9 @@ class ObdLink {
         try {
             BluetoothAdapter radio = BluetoothAdapter.getDefaultAdapter();
             if (radio == null) return out;
-            List<BluetoothDevice> all = new ArrayList<>(radio.getBondedDevices());
+            java.util.Set<BluetoothDevice> bonded = radio.getBondedDevices();
+            if (bonded == null) return out;
+            List<BluetoothDevice> all = new ArrayList<>(bonded);
             all.sort((a, b) -> label(a).compareToIgnoreCase(label(b)));
             for (BluetoothDevice d : all) out.put(new JSONObject().put("name", label(d)).put("id", d.getAddress()));
         } catch (JSONException | RuntimeException e) { Log.w("Dash", "paired", e); }
