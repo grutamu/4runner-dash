@@ -12,9 +12,11 @@ if (location.search.includes('check')) (async () => {
   ok('the zeros from the CAN box are not shown as mpg', txt('[data-v=instant]') === '–'); ok('drive time comes from the trip', txt('[data-v=driving]') === '1:00 h:mm');
   { const t = drive.trip; drive.trip = {...t, end: t.start + 7.9 * 60000}; drive.mpgNow = 18.24; await wait(1100); ok('drive time counts minutes, and mpg shows', txt('[data-v=driving]') === '0:07 h:mm' && txt('[data-v=instant]') === '18.2 mpg');
     drive.trip = null; await wait(1100); ok('0:00 before setting off', txt('[data-v=driving]') === '0:00 h:mm'); drive.trip = t; drive.mpgNow = null; }
+  { const t = drive.trip; drive.trip = {...t, moving: 119.6}; onHome(''); click('.dock [data-go="truck"]'); await wait(1100); menu('trips'); await wait(80); ok('119.6 minutes is 2 h 0 min', document.querySelectorAll('#now b')[1].textContent === '2 h 0 min'); drive.trip = t; onHome(''); await wait(80); }
   ok('parked GPS drift reads 0', txt('.speed b') === '0'); ok('station', txt('[data-freq]') === '94.7' && txt('[data-name]') === 'TEST FM');
   { const b = $('#stage').getBoundingClientRect(), W = document.documentElement.clientWidth, H = document.documentElement.clientHeight, near = (x, y) => Math.abs(x - y) < 1.5; ok('fits the window', b.width < W + 1.5 && b.height < H + 1.5 && (near(b.width, W) || near(b.height, H))); }
   click('.cp'); ok('CarPlay opens the real app', last() === '["carplay"]');
+  { const was = Dash.alertOverCarplay; Dash.alertOverCarplay = () => false; click('#t-alert'); ok('the test alert says when there is no CarPlay app', /not installed/.test(txt('#t-msg'))); Dash.alertOverCarplay = was; }
   click('.fm .play'); ok('play turns FM on', last() === '["radio","on",0,0]'); await wait(60);
   click('.fm [data-seek="1"]'); ok('seek', last() === '["radio","seek",1,0]'); click('.tuner .play'); ok('pause turns FM off', last() === '["radio","off",0,0]');
   click('[data-vol="-1"]'); ok('volume down', last() === '["volume",-1]');
@@ -74,7 +76,7 @@ if (location.search.includes('check')) (async () => {
   ok('says the version is current', /Up to date/.test(txt('[data-about=updates]'))); click('[data-act="check"]'); ok('check now', last() === '["checkUpdate"]');
   radioState.update = {ready: true, version: '0.6.15', notes: '<b>New</b>', text: 'Version 0.6.15 is ready to install'}; await wait(1100); ok('install button appears by itself, with no pop-up over Settings', !!$('[data-act="install"]') && $('#modal').hidden);
   window.installSays = 'Park first.'; click('[data-act="install"]'); ok('says why it cannot install', txt('#toast') === 'Park first.'); window.installSays = '';
-  drive.reverse = 1; onHome(''); await wait(1100); ok('no offer in reverse', $('#modal').hidden); drive.reverse = 0; drive.speed = 40; await wait(1100); ok('no offer while driving', $('#modal').hidden); drive.speed = 0.6; await wait(1100);
+  drive.reverse = 1; onHome(''); await wait(1100); ok('no offer in reverse', $('#modal').hidden); drive.reverse = 0; drive.speed = 40; await wait(1100); ok('no offer while driving', $('#modal').hidden); drive.speed = null; await wait(1100); ok('no offer before GPS says the truck is stopped', $('#modal').hidden); drive.speed = 0.6; await wait(1100);
   ok('offers the update once parked', /0\.6\.15 is ready/.test(txt('#modal')) && txt('.news') === '<b>New</b>'); click('#modal [data-no]'); await wait(1100); ok('and only once', $('#modal').hidden && prefs.updateSeen === '0.6.15');
   prefs.updateSeen = ''; await wait(1100); click('#modal [data-yes]'); ok('installs', last() === '["installUpdate"]' && $('#modal').hidden); radioState.update.ready = false; click('.dock [aria-label="Quick controls"]'); click('#q-all'); await wait(80);
 

@@ -88,10 +88,10 @@ const ACT = {
   check() { Dash.checkUpdate(); toast('Checking GitHub…'); },
   install() { const m = Dash.installUpdate(); if (m) toast(m); },
 };
-/* A new version is offered once, parked, on the home screen. After that it waits under Settings. */
+/* A new version is offered once, parked, on the home screen. After that it waits under Settings. Without GPS the truck may be moving. */
 function offer() {
   const u = S.state.update, d = S.drive;
-  if (!on('updates') || !u.ready || P().updateSeen === u.version || stage.dataset.screen !== 'home' || !$('#modal').hidden || d.autoIn != null || d.reverse === 1 || d.speed > 5) return;
+  if (!on('updates') || !u.ready || P().updateSeen === u.version || stage.dataset.screen !== 'home' || !$('#modal').hidden || d.autoIn != null || d.reverse === 1 || d.speed == null || d.speed > 5) return;
   put('updateSeen', u.version);
   const m = modal(`<h2>Version ${esc(u.version)} is ready</h2><p class="news">${esc(u.notes)}</p><p>The dash closes for a moment while it installs. Your settings and trips are kept.</p><div class="row2"><button data-no>Later</button><button data-yes class="go">Install</button></div>`);
   $('[data-no]', m).onclick = () => { close(); toast('It is under Settings when you want it.'); }; $('[data-yes]', m).onclick = () => { close(); ACT.install(); };
@@ -147,7 +147,7 @@ function learn() {
 }
 
 /* ---------- trips ---------- */
-const dur = m => m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`;
+const dur = x => { const m = Math.round(x); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 const card = (n, v, u) => `<div><span>${n}</span><b class="${v == null ? 'none' : ''}">${v == null ? '–' : esc(v)}${v == null || !u ? '' : ` <small>${u}</small>`}</b></div>`;
 let tab = 'drives', shownDrive = null, signal = 'speed';
 $('.s-trips .pane').insertAdjacentHTML('afterbegin', '<div class="tabs"><button data-tab="drives">Drives</button><button data-tab="fills">Fill-ups</button></div>');
